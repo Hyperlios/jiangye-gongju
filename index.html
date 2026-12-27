@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#140c10" />
+    <meta name="theme-color" content="#12090d" />
     <meta name="description" content="绛夜贡局：原创简体中文贡棋黑白棋。只记录虚拟点数。" />
     <title>绛夜贡局</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -63,19 +63,19 @@
           <div class="diff-list">
             <button class="diff" data-diff="normal" type="button">
               <b>普通</b>
-              <span>向前看约三手，大约每三手偷一次，异议三秒，每差一子 30 点。</span>
+              <span>向前看约三手。大约每三手偷一次，异议三秒。会指路、连打、假窗。每差一子 30 点。</span>
             </button>
             <button class="diff" data-diff="hard" type="button">
               <b>困难</b>
-              <span>向前看约六手，偷得更勤，异议更短，干扰更多，每差一子 30 点。</span>
+              <span>向前看约六手，偷得更勤。每局一次全盘变蜜色。每差一子 30 点。</span>
             </button>
             <button class="diff" data-diff="hell" type="button">
               <b>地狱</b>
-              <span>向前看约八手，终盘算到底，帘幕遮盘，每差一子 100 点。</span>
+              <span>终盘算到底。帘幕遮盘。你下好棋时，她可能拦住，要你改下到她指的位置。每差一子 100 点。</span>
             </button>
             <button class="diff" data-diff="supreme" type="button">
               <b>至高</b>
-              <span>更强的棋力。默认不显示可下位置，不诱惑不干扰，但每手约一成机会偷子。每差一子 100 点。</span>
+              <span>更强的棋力。默认不显示可下位置，不诱惑不干扰，但每手约一成机会偷子。每局仍有一次全盘变蜜色。每差一子 100 点。</span>
             </button>
           </div>
         </div>
@@ -87,16 +87,18 @@
     </section>
 
     <section id="play" class="screen play" hidden>
-      <header class="topbar compact">
-        <div class="brand">
+      <header class="play-top">
+        <div class="turn-brand">
           <span class="seal">绛</span>
-          <strong>绛夜贡局</strong>
-          <small id="diff-label">普通</small>
+          <div>
+            <strong id="turn-title">你的回合</strong>
+            <span class="diff-badge" id="diff-label">普通</span>
+          </div>
         </div>
-        <div class="scoreline">
-          <span>你 <b id="you-count">2</b></span>
-          <span id="turn-hint">开局</span>
-          <span>绛夜 <b id="host-count">2</b></span>
+        <div class="top-actions">
+          <button id="legal-toggle" class="btn tiny" type="button">可下位置</button>
+          <button id="btn-howto-play" class="btn tiny" type="button">玩法</button>
+          <button id="btn-sound-play" class="btn tiny" type="button">声 ON</button>
         </div>
         <div class="meter">
           <span>贡额</span>
@@ -106,41 +108,63 @@
         </div>
       </header>
 
+      <div class="scorebar">
+        <div class="score-side">
+          <span>你</span>
+          <b id="you-count">2</b>
+          <small>白</small>
+        </div>
+        <div class="score-center">
+          <i class="turn-dot" id="turn-dot"></i>
+          <span id="turn-hint">开局</span>
+          <em id="yield-hint">屈服 0</em>
+        </div>
+        <div class="score-side host">
+          <span>绛夜</span>
+          <b id="host-count">2</b>
+          <small>黑</small>
+        </div>
+      </div>
+
       <div class="stage">
-        <div class="board-col">
+        <div class="board-zone">
           <div class="board-wrap">
-            <div id="board" class="board" role="grid" aria-label="黑白棋盘"></div>
-            <div id="popup" class="popup" hidden>
-              <p id="popup-text">先看我这边。</p>
-              <button id="btn-popup-close" class="btn gold" type="button">关掉</button>
+            <div class="board-frame">
+              <div id="board" class="board" role="grid" aria-label="黑白棋盘"></div>
+              <div id="honey-wash" class="honey-wash" hidden aria-hidden="true"></div>
+              <div id="popup" class="popup" hidden>
+                <p class="popup-kicker" id="popup-kicker">系统警告</p>
+                <h3 id="popup-title">棋盘读数异常</h3>
+                <p id="popup-text">先确认这扇窗。</p>
+                <button id="btn-popup-close" class="btn gold" type="button">确认</button>
+              </div>
+              <button id="btn-curtain" class="curtain-btn" type="button" hidden>掀开帘幕</button>
+              <div id="timer" class="timer" hidden>
+                <span>异议时限</span>
+                <div class="timer-bar"><i id="timer-fill"></i></div>
+              </div>
             </div>
-            <button id="btn-curtain" class="curtain-btn" type="button" hidden>掀开帘幕</button>
           </div>
-          <div id="timer" class="timer" hidden>
-            <span>异议时限</span>
-            <div class="timer-bar"><i id="timer-fill"></i></div>
-          </div>
-          <div class="controls">
-            <button id="btn-object" class="btn gold" type="button" disabled>异议</button>
-            <button id="btn-skip" class="btn" type="button" title="跳过等待">跳过</button>
-            <button id="btn-reject" class="btn" type="button" disabled>拒绝</button>
-            <button id="btn-restart" class="btn ghost" type="button">重新开始</button>
-            <button id="legal-toggle" class="btn tiny" type="button" hidden>显示可下位置</button>
-          </div>
-          <div id="offer-bar" class="offer-bar" hidden>
-            <p>绛夜想替你下这一手。</p>
-            <button id="btn-offer-yes" class="btn gold" type="button">交给她</button>
-            <button id="btn-offer-no" class="btn" type="button">我自己下</button>
+          <div class="board-foot">
+            <div class="legend">
+              <span><i class="legend-disc player"></i>你</span>
+              <span><i class="legend-disc host"></i>绛夜</span>
+              <span><i class="legend-move"></i>可下位置</span>
+            </div>
+            <div class="controls">
+              <button id="btn-object" class="btn object" type="button" disabled>异议！</button>
+              <button id="btn-skip" class="btn" type="button" title="跳过等待">跳过</button>
+              <button id="btn-reject" class="btn" type="button" disabled>拒绝</button>
+              <button id="btn-restart" class="btn ghost" type="button">重新开始</button>
+            </div>
           </div>
         </div>
 
-        <aside class="host-col">
-          <figure class="portrait-frame">
-            <img id="portrait" src="assets/host-idle.jpg" alt="绛夜" />
-          </figure>
-          <div class="dialog">
+        <aside class="host-zone">
+          <img id="portrait" src="assets/host-idle.jpg" alt="绛夜" />
+          <div class="speech">
             <p class="speaker" id="speaker">绛夜</p>
-            <p id="line">棋盘我摆好了。</p>
+            <p id="line">来了呀～白子给你。</p>
           </div>
         </aside>
       </div>
@@ -148,10 +172,10 @@
 
     <section id="result" class="screen result" hidden>
       <div class="result-grid">
-        <figure class="title-art">
+        <figure class="result-art">
           <img id="result-portrait" src="assets/host-win.jpg" alt="绛夜看着你" />
         </figure>
-        <div class="panel">
+        <div class="panel result-panel">
           <p class="eyebrow">本局结算 · 虚拟点数</p>
           <h1 id="result-title">结算</h1>
           <p id="result-line"></p>
@@ -164,14 +188,64 @@
       </div>
     </section>
 
-    <div id="special" class="special" hidden>
-      <div class="panel">
+    <section id="tap" class="event-layer" hidden role="dialog" aria-modal="true" aria-labelledby="tap-title">
+      <button id="btn-tap" class="tap-target" type="button" aria-label="连打挣脱">
+        <img src="assets/host-tease.jpg" alt="" />
+      </button>
+      <div class="event-card">
+        <p class="eyebrow">连打挣脱</p>
+        <h2 id="tap-title">甩开她的手♡</h2>
+        <p id="tap-text">连点，别停。</p>
+        <strong><b id="tap-left">14</b> 下</strong>
+        <div class="timer-bar"><i id="tap-fill"></i></div>
+      </div>
+    </section>
+
+    <section id="honey" class="event-layer honey-layer" hidden role="dialog" aria-modal="true" aria-labelledby="honey-title">
+      <div class="honey-hearts" id="honey-hearts" aria-hidden="true"></div>
+      <div class="event-card">
+        <p class="eyebrow">全盘变蜜色</p>
+        <h2 id="honey-title">整盘都黄了</h2>
+        <p id="honey-text">时限内按停住蜜色。</p>
+        <div class="timer-bar"><i id="honey-fill"></i></div>
+        <button id="btn-honey-stop" class="btn gold big" type="button">停住蜜色</button>
+      </div>
+    </section>
+
+    <section id="redirect" class="event-layer" hidden role="dialog" aria-modal="true" aria-labelledby="redirect-title">
+      <img class="event-art" src="assets/host-tease.jpg" alt="绛夜指向棋盘" />
+      <div class="event-card">
+        <p class="eyebrow">好棋拦截</p>
+        <h2 id="redirect-title">这一手，改不改？</h2>
+        <p id="redirect-text">她要你改下到她指的位置。</p>
+        <p class="redirect-cell">她指的是 <b id="redirect-cell">这里♡</b></p>
+        <button id="btn-redirect-follow" class="btn gold" type="button">改下这里♡</button>
+        <button id="btn-redirect-keep" class="btn" type="button">还是下我选的</button>
+      </div>
+    </section>
+
+    <section id="special" class="event-layer press" hidden role="dialog" aria-modal="true" aria-labelledby="special-title">
+      <img class="press-art" id="special-art" src="assets/host-tease.jpg" alt="绛夜压近" />
+      <div class="press-copy">
         <p class="eyebrow">特别诱惑</p>
-        <h2>现在停下来，还来得及</h2>
-        <p id="special-text">按停止就能拒绝。不停的话，她会夺走大量白子。</p>
+        <h2 id="special-title">看着绛夜♡</h2>
+        <p id="special-text">现在停下来，还来得及。</p>
+        <div class="timer-bar"><i id="special-fill"></i></div>
         <button id="btn-stop" class="btn gold big" type="button">停止</button>
       </div>
-    </div>
+    </section>
+
+    <section id="offer" class="event-layer" hidden role="dialog" aria-modal="true" aria-labelledby="offer-title">
+      <img class="event-art" src="assets/host-win.jpg" alt="绛夜等你裁定" />
+      <div class="event-card">
+        <p class="eyebrow">裁定</p>
+        <h2 id="offer-title">这一手，交给绛夜？</h2>
+        <p id="offer-text">交给她，还是自己下。</p>
+        <button id="btn-offer-yes" class="btn gold" type="button">交给她</button>
+        <small>接受后若你落败，本局贡额加五成</small>
+        <button id="btn-offer-no" class="btn" type="button">我自己下</button>
+      </div>
+    </section>
 
     <div id="howto" class="modal" hidden>
       <div class="panel">

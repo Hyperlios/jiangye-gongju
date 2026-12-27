@@ -10,6 +10,7 @@ import {
   legalMoves,
 } from "../src/othello.js";
 import { chooseMove, settleTribute, DIFFICULTIES } from "../src/ai.js";
+import { LINES, HOWTO } from "../src/dialogue.js";
 
 test("opening board is standard and black has four moves", () => {
   const board = createBoard();
@@ -83,4 +84,21 @@ test("difficulty table matches the requested tiers", () => {
   assert.equal(DIFFICULTIES.supreme.hideLegal, true);
   assert.equal(DIFFICULTIES.supreme.temptChance, 0);
   assert.equal(DIFFICULTIES.supreme.stealChance, 0.1);
+  assert.equal(DIFFICULTIES.hard.honeyOnce, true);
+  assert.equal(DIFFICULTIES.hell.goodMoveEvery, 3);
+  assert.equal(DIFFICULTIES.normal.tapTarget, 14);
+  assert.equal(DIFFICULTIES.supreme.tapChance, 0);
+});
+
+test("rewritten lines stay original and avoid payment language", () => {
+  const blob = `${JSON.stringify(LINES)}\n${HOWTO.join("\n")}`;
+  for (const banned of ["ゆず", "柚子", "日元", "人民币", "收款", "转账", "二维码"]) {
+    assert.equal(blob.includes(banned), false, banned);
+  }
+  assert.ok(LINES.tempt.some((line) => line.includes("♡")));
+  assert.ok(LINES.fakeCatch.some((line) => line.includes("杂鱼") || line.includes("贡奴") || line.includes("废物")));
+  assert.ok(LINES.greet.every((line) => line.length < 40));
+  for (const [kind, list] of Object.entries(LINES)) {
+    assert.ok(list.length >= 3, kind);
+  }
 });
