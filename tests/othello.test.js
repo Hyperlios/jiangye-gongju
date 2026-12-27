@@ -107,6 +107,11 @@ test("rewritten lines stay original and avoid payment language", () => {
     "你犹豫的时候，颜色已经换完了。",
     "来了呀～白子给你。今晚的账，绛夜来收♡",
     "这里♡ 听我的，会轻松一点～",
+    "来啦～白子给你，今晚听绛夜的♡",
+    "想好了就放嘛～绛夜看着你呢♡",
+    "抓住了哦～连点，甩开绛夜♡",
+    "数一数呀～差额，就是今晚的贡♡",
+    "哈？不放这儿？杂鱼，自己扛。",
   ];
   for (const line of retired) {
     assert.equal(blob.includes(line), false, line);
