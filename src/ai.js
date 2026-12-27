@@ -370,7 +370,7 @@ export const DIFFICULTIES = {
     hideLegal: false,
     stealChance: 0,
     pointsPerStone: 30,
-    blurb: "她还会装乖。大约三手偷一次，异议窗口三秒。",
+    blurb: "她今晚还肯装乖。先交个朋友。",
   },
   hard: {
     id: "hard",
@@ -396,7 +396,7 @@ export const DIFFICULTIES = {
     hideLegal: false,
     stealChance: 0,
     pointsPerStone: 30,
-    blurb: "看得更远，偷得更勤。弹窗也会更烦。",
+    blurb: "她脱了一只手套。你最好开始心疼了。",
   },
   hell: {
     id: "hell",
@@ -422,7 +422,7 @@ export const DIFFICULTIES = {
     hideLegal: false,
     stealChance: 0,
     pointsPerStone: 100,
-    blurb: "终盘会算到底。帘幕会挡住半边棋盘。",
+    blurb: "门从里面锁上了。钥匙在她手里。",
   },
   supreme: {
     id: "supreme",
@@ -448,7 +448,7 @@ export const DIFFICULTIES = {
     hideLegal: true,
     stealChance: 0.1,
     pointsPerStone: 100,
-    blurb: "不勾引，不挡盘。她只是更强，偶尔直接偷子。",
+    blurb: "她不笑了。来之前跟钱包道个别。",
   },
 };
 

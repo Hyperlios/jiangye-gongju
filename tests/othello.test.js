@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { MENU, RANKS, buildReceipt, formatYuan, makeCharge, rankFor, sumCharges } from "../src/bill.js";
 import {
   BLACK,
   WHITE,
@@ -95,8 +97,6 @@ test("rewritten lines stay original and avoid payment language", () => {
   for (const banned of ["ゆず", "柚子", "日元", "人民币", "收款", "转账", "二维码"]) {
     assert.equal(blob.includes(banned), false, banned);
   }
-  assert.ok(LINES.tempt.some((line) => line.includes("♡")));
-  assert.ok(LINES.fakeCatch.some((line) => line.includes("杂鱼") || line.includes("贡奴") || line.includes("废物")));
   assert.ok(LINES.greet.every((line) => line.length < 40));
   const retired = [
     "看见那个记号了吗？别装没看见♡",
@@ -119,4 +119,61 @@ test("rewritten lines stay original and avoid payment language", () => {
   for (const [kind, list] of Object.entries(LINES)) {
     assert.ok(list.length >= 3, kind);
   }
+});
+
+const BLACKLIST = [
+  "杂鱼", "求你了嘛", "脑子进水", "尾巴收好", "好孩子",
+  "贡奴", "献一局", "献上", "姓绛", "裁定", "认账",
+  "蜜色", "发甜", "整盘都黄", "黄的退了", "停住蜜色",
+  "白子又翻过来了", "黑的又多一排", "颜色换好了", "手劲还行", "这局白子压过黑子",
+  "虚拟点数", "没有真实收付",
+];
+
+test("retired wording is gone everywhere except the age gate", () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const page = read("index.html");
+  const gate = page.match(/<section[^>]*id="gate"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(gate?.includes("虚拟点数"));
+  const files = ["src/game.js", "src/dialogue.js", "src/bill.js", "src/ai.js", "src/stage.js", "src/audio.js", "styles.css"];
+  const texts = [["index.html", page.replace(gate, "")], ...files.map((file) => [file, read(file)])];
+  for (const [file, text] of texts) {
+    for (const word of BLACKLIST) assert.equal(text.includes(word), false, `${file}: ${word}`);
+  }
+});
+
+test("difficulty blurbs never leak how the opponent works", () => {
+  for (const diff of Object.values(DIFFICULTIES)) {
+    assert.doesNotMatch(diff.blurb, /手搜索|向前|几手|概率|机会|秒|成|%|\d/);
+  }
+});
+
+test("charges scale with the stake and always name an item", () => {
+  for (const kind of Object.keys(MENU)) {
+    const cheap = makeCharge(kind, { diffId: "normal", rng: () => 0 });
+    const steep = makeCharge(kind, { diffId: "supreme", rng: () => 0 });
+    assert.ok(cheap.amount > 0 && Number.isInteger(cheap.amount), kind);
+    assert.ok(steep.amount > cheap.amount, kind);
+    assert.ok(cheap.reason && cheap.item, kind);
+  }
+  assert.equal(formatYuan(1280), "¥1,280");
+});
+
+test("titles unlock exactly on their thresholds", () => {
+  RANKS.forEach((rank, index) => {
+    assert.equal(rankFor(rank.at).rank.name, rank.name);
+    if (index) assert.equal(rankFor(rank.at - 1).rank.name, RANKS[index - 1].name);
+  });
+  assert.equal(rankFor(RANKS.at(-1).at * 9).next, null);
+});
+
+test("the receipt adds up", () => {
+  const entries = ["steal", "steal", "follow"].map((kind) => makeCharge(kind, { diffId: "hard", rng: () => 0.4 }));
+  const settlement = settleTribute({ hostStones: 44, playerStones: 20, pointsPerStone: 30, yields: 1, proxyAccepted: true });
+  const receipt = buildReceipt({ settlement, entries, hostStones: 44, playerStones: 20, pointsPerStone: 30 });
+  assert.ok(Number.isInteger(receipt.total) && receipt.due > 0);
+  assert.equal(receipt.addOns, sumCharges(entries));
+  assert.equal(receipt.total, receipt.due + receipt.addOns);
+  assert.equal(receipt.rows.reduce((sum, row) => sum + row.amount, 0), receipt.total);
+  const amount = (label) => receipt.rows.find((row) => row.label === label).amount;
+  assert.equal(amount("代下加成"), amount("棋差买单") / 2);
 });
