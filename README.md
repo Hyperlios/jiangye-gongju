@@ -1,3 +1,15 @@
-# New repo
+# 绛夜贡局
 
-This repo was created by a Cursor cloud agent.
+原创简体中文网页游戏：8×8 贡棋黑白棋。玩家执白，绛夜执黑。
+
+本作为独立实现，不使用其他作品的角色、立绘、台词、音乐或代码。对局只记录虚拟点数。
+
+## 本地运行
+
+```bash
+npm test
+npm run build
+npm start
+```
+
+浏览器打开 `http://127.0.0.1:4173`。竖屏可以玩，横屏或桌面会更宽敞。

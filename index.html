@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#140c10" />
+    <meta name="description" content="绛夜贡局：原创简体中文贡棋黑白棋。只记录虚拟点数。" />
+    <title>绛夜贡局</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="bg" aria-hidden="true"></div>
+
+    <section id="gate" class="screen gate">
+      <div class="panel">
+        <p class="eyebrow">成年人自愿游玩</p>
+        <h1>绛夜贡局</h1>
+        <p>这是一局原创的贡棋黑白棋。请确认你已满 18 岁，并且自愿继续。</p>
+        <p>对局只记录虚拟点数，不会出现真实货币、收款或转账。</p>
+        <p>立绘与台词带有挑逗意味，可随时跳过、拒绝或重新开始。</p>
+        <div class="row">
+          <button id="btn-enter" class="btn gold" type="button">我已满 18 岁，自愿进入</button>
+          <button id="btn-leave" class="btn ghost" type="button">离开</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="leave" class="screen gate" hidden>
+      <div class="panel">
+        <h1>那就下次吧</h1>
+        <p>门还开着。想玩的时候再进来。</p>
+        <button id="btn-back-gate" class="btn gold" type="button">返回说明</button>
+      </div>
+    </section>
+
+    <section id="title" class="screen title" hidden>
+      <header class="topbar">
+        <div class="brand">
+          <span class="seal">绛</span>
+          <div>
+            <strong>绛夜贡局</strong>
+            <small>原创贡棋 · 虚拟点数</small>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="btn-howto" class="btn tiny" type="button">玩法</button>
+          <button id="btn-sound" class="btn tiny" type="button">声 ON</button>
+        </div>
+        <div class="meter">
+          <span>累计贡额</span>
+          <b class="tribute-num">0</b>
+          <span>点</span>
+          <em>第 <i class="round-num">1</i> 局</em>
+        </div>
+      </header>
+      <div class="title-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">执白对绛夜</p>
+          <h1>今晚的账，用黑白子来算</h1>
+          <p>她会下棋，也会偷子、指路、挡盘。你可以异议，可以拒绝，也可以把一手交给她。</p>
+          <p class="hint-land">竖屏能玩。横过来棋盘和立绘会更宽敞。</p>
+          <div class="diff-list">
+            <button class="diff" data-diff="normal" type="button">
+              <b>普通</b>
+              <span>向前看约三手，大约每三手偷一次，异议三秒，每差一子 30 点。</span>
+            </button>
+            <button class="diff" data-diff="hard" type="button">
+              <b>困难</b>
+              <span>向前看约六手，偷得更勤，异议更短，干扰更多，每差一子 30 点。</span>
+            </button>
+            <button class="diff" data-diff="hell" type="button">
+              <b>地狱</b>
+              <span>向前看约八手，终盘算到底，帘幕遮盘，每差一子 100 点。</span>
+            </button>
+            <button class="diff" data-diff="supreme" type="button">
+              <b>至高</b>
+              <span>更强的棋力。默认不显示可下位置，不诱惑不干扰，但每手约一成机会偷子。每差一子 100 点。</span>
+            </button>
+          </div>
+        </div>
+        <figure class="title-art">
+          <img src="assets/host-idle.jpg" alt="绛夜" />
+          <figcaption>绛夜 · 今晚的对手</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="play" class="screen play" hidden>
+      <header class="topbar compact">
+        <div class="brand">
+          <span class="seal">绛</span>
+          <strong>绛夜贡局</strong>
+          <small id="diff-label">普通</small>
+        </div>
+        <div class="scoreline">
+          <span>你 <b id="you-count">2</b></span>
+          <span id="turn-hint">开局</span>
+          <span>绛夜 <b id="host-count">2</b></span>
+        </div>
+        <div class="meter">
+          <span>贡额</span>
+          <b class="tribute-num">0</b>
+          <span>点</span>
+          <em>第 <i class="round-num">1</i> 局</em>
+        </div>
+      </header>
+
+      <div class="stage">
+        <div class="board-col">
+          <div class="board-wrap">
+            <div id="board" class="board" role="grid" aria-label="黑白棋盘"></div>
+            <div id="popup" class="popup" hidden>
+              <p id="popup-text">先看我这边。</p>
+              <button id="btn-popup-close" class="btn gold" type="button">关掉</button>
+            </div>
+            <button id="btn-curtain" class="curtain-btn" type="button" hidden>掀开帘幕</button>
+          </div>
+          <div id="timer" class="timer" hidden>
+            <span>异议时限</span>
+            <div class="timer-bar"><i id="timer-fill"></i></div>
+          </div>
+          <div class="controls">
+            <button id="btn-object" class="btn gold" type="button" disabled>异议</button>
+            <button id="btn-skip" class="btn" type="button" title="跳过等待">跳过</button>
+            <button id="btn-reject" class="btn" type="button" disabled>拒绝</button>
+            <button id="btn-restart" class="btn ghost" type="button">重新开始</button>
+            <button id="legal-toggle" class="btn tiny" type="button" hidden>显示可下位置</button>
+          </div>
+          <div id="offer-bar" class="offer-bar" hidden>
+            <p>绛夜想替你下这一手。</p>
+            <button id="btn-offer-yes" class="btn gold" type="button">交给她</button>
+            <button id="btn-offer-no" class="btn" type="button">我自己下</button>
+          </div>
+        </div>
+
+        <aside class="host-col">
+          <figure class="portrait-frame">
+            <img id="portrait" src="assets/host-idle.jpg" alt="绛夜" />
+          </figure>
+          <div class="dialog">
+            <p class="speaker" id="speaker">绛夜</p>
+            <p id="line">棋盘我摆好了。</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="result" class="screen result" hidden>
+      <div class="result-grid">
+        <figure class="title-art">
+          <img id="result-portrait" src="assets/host-win.jpg" alt="绛夜看着你" />
+        </figure>
+        <div class="panel">
+          <p class="eyebrow">本局结算 · 虚拟点数</p>
+          <h1 id="result-title">结算</h1>
+          <p id="result-line"></p>
+          <div id="result-body" class="bill"></div>
+          <div class="row">
+            <button id="btn-again" class="btn gold" type="button">再来一局</button>
+            <button id="btn-title" class="btn" type="button">换难度</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="special" class="special" hidden>
+      <div class="panel">
+        <p class="eyebrow">特别诱惑</p>
+        <h2>现在停下来，还来得及</h2>
+        <p id="special-text">按停止就能拒绝。不停的话，她会夺走大量白子。</p>
+        <button id="btn-stop" class="btn gold big" type="button">停止</button>
+      </div>
+    </div>
+
+    <div id="howto" class="modal" hidden>
+      <div class="panel">
+        <h2>玩法</h2>
+        <ol id="howto-list"></ol>
+        <button id="btn-howto-close" class="btn gold" type="button">知道了</button>
+      </div>
+    </div>
+
+    <script type="module" src="src/game.js"></script>
+  </body>
+</html>
