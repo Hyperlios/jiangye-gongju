@@ -2690,7 +2690,8 @@ body:has(#play:not([hidden])) .escape {
 
   .title-name {
     margin: auto 0 14px;
-    padding-top: 22vh;
+    /* 二刷那句有三行，留白再大就把底下的档案挤出 844 高的屏幕 */
+    padding-top: 16vh;
   }
 
   .title-name p {
