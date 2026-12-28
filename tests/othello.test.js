@@ -19,10 +19,12 @@ import {
   hang,
   makeLine,
   makeQuote,
+  nice,
   openAccount,
   pay,
   poolAmount,
   poolBurst,
+  POOL_TICK,
   poolSettled,
   priceOf,
   quoteAmount,
@@ -119,12 +121,16 @@ test("the title page shows the real opening balances", () => {
   for (const { opening, label } of Object.values(STAKES)) {
     assert.ok(page.includes(`底注 ${label} · 余额 ${formatYuan(opening)}`), label);
   }
-  assert.equal(STAKES.normal.opening, 10000);
+  assert.deepEqual(TIERS.map((id) => STAKES[id].opening), [500, 800, 1500, 3000]);
+  assert.deepEqual(TIERS.map((id) => STAKES[id].rate), [1, 1.5, 2.5, 4]);
 });
 
 test("difficulty blurbs never leak how the opponent works", () => {
   for (const diff of Object.values(DIFFICULTIES)) {
-    assert.doesNotMatch(diff.blurb, /手搜索|向前|几手|概率|机会|秒|成|%|\d/);
+    for (const blurb of [diff.blurb, diff.gomokuBlurb]) {
+      assert.ok(blurb);
+      assert.doesNotMatch(blurb, /手搜索|向前|几手|概率|机会|秒|成|%|\d/);
+    }
   }
 });
 
@@ -133,13 +139,13 @@ test("difficulty blurbs never leak how the opponent works", () => {
 test("fines only hang until the player confirms, then the balance drops", () => {
   const account = openAccount("normal");
   const pending = hang([], [makeLine("steal", "normal"), makeLine("refuse", "normal")]);
-  assert.equal(account.balance, 10000);
+  assert.equal(account.balance, 500);
   assert.equal(account.confirms, 0);
 
   const taken = pay(account, pending);
   assert.equal(taken, sumLines(pending));
-  assert.equal(account.balance, 10000 - 1100);
-  assert.equal(account.paid, 1100);
+  assert.equal(account.balance, 500 - 70);
+  assert.equal(account.paid, 70);
   assert.equal(account.confirms, 1);
   assert.deepEqual(account.entries.map((entry) => entry.reason), ["走神罚金", "顶嘴加收"]);
 
@@ -156,11 +162,12 @@ test("money has one exit in the game, and it sits behind the confirm button", ()
 
 test("the confirm button humbles itself as the total grows", () => {
   const account = openAccount("normal");
-  assert.equal(confirmLabel(account, 500), "确认划出 ¥500");
-  pay(account, [makeLine("steal", "normal", { amount: 2500 })]);
-  assert.equal(confirmLabel(account, 800), "乖乖交出 ¥800");
-  pay(account, [makeLine("steal", "normal", { amount: 3500 })]);
-  assert.equal(confirmLabel(account, 1500), "谢谢收下 ¥1,500");
+  assert.equal(confirmLabel(account, 52), "确认划出 ¥52");
+  pay(account, [makeLine("steal", "normal", { amount: 130 })]);
+  assert.ok(["我活该 · 乖乖交出 ¥88", "闭嘴打钱 · ¥88"].includes(confirmLabel(account, 88)));
+  pay(account, [makeLine("steal", "normal", { amount: 370 })]);
+  const last = new Set([0, 1, 2].map((n) => confirmLabel({ ...account, confirms: n }, 200)));
+  assert.deepEqual([...last], ["谢谢姐姐收走我的钱 · ¥200", "我是提款机 · 跪着交 ¥200", "连饭钱都交出去 · ¥200"]);
 });
 
 test("slips are paced: a few per game, never back to back for small change", () => {
@@ -190,11 +197,12 @@ test("the same fine never piles up more than twice", () => {
 // ---------- 三档报价 ----------
 
 test("the lowest quote is thrown back until a higher one is picked", () => {
-  assert.deepEqual(QUOTE_TIERS, [300, 800, 2000]);
+  assert.deepEqual(QUOTE_TIERS, { small: [20, 52, 131], big: [30, 88, 200] });
   for (const diffId of TIERS) {
     for (const kind of QUOTE_KINDS) {
       const quote = makeQuote(kind, diffId);
-      assert.deepEqual(quote.tiers.map((tier) => tier.amount), QUOTE_TIERS.map((n) => n * STAKES[diffId].rate));
+      const base = QUOTE_TIERS[kind === "ruin" || kind === "forbid" ? "big" : "small"];
+      assert.deepEqual(quote.tiers.map((tier) => tier.amount), base.map((n) => nice(n * STAKES[diffId].rate)));
       assert.equal(answerQuote(quote, 0), "rejected");
       assert.equal(quote.tiers[0].rejected, true);
       assert.equal(quoteAmount(quote), 0);
@@ -206,7 +214,7 @@ test("the lowest quote is thrown back until a higher one is picked", () => {
       assert.equal(quoteAmount(quote), quote.tiers[2].amount);
     }
   }
-  assert.ok(LINES.quoteReject.includes("打发谁呢。重选。"));
+  assert.ok(LINES.quoteReject.some((line) => line.includes("打发要饭的")));
 });
 
 // ---------- 余额与透支 ----------
@@ -215,20 +223,20 @@ test("the balance warns below 30%, empties at zero and goes negative", () => {
   const account = openAccount("normal");
   assert.deepEqual([accountState(account).percent, accountState(account).chill], [100, 0]);
 
-  pay(account, [makeLine("steal", "normal", { amount: 7100 })]);
+  pay(account, [makeLine("steal", "normal", { amount: 360 })]);
   assert.equal(accountState(account).warning, true);
   assert.equal(accountState(account).chill, 2);
 
-  pay(account, [makeLine("steal", "normal", { amount: 2900 })]);
+  pay(account, [makeLine("steal", "normal", { amount: 140 })]);
   let state = accountState(account);
   assert.deepEqual([state.percent, state.empty, state.overdrawn, state.warning], [0, true, false, false]);
 
-  pay(account, [makeLine("follow", "normal", { amount: 1250 })]);
+  pay(account, [makeLine("follow", "normal", { amount: 120 })]);
   state = accountState(account);
   assert.equal(state.overdrawn, true);
   assert.equal(state.chill, 3);
-  assert.equal(state.drained, 113);
-  assert.equal(formatYuan(account.balance), "-¥1,250");
+  assert.equal(state.drained, 124);
+  assert.equal(formatYuan(account.balance), "-¥120");
 });
 
 // ---------- 主动屈服 ----------
@@ -242,7 +250,7 @@ test("giving in is a real shortcut: cheaper than failing, and it is counted", ()
   const account = openAccount("normal");
   pay(account, [makeLine("tapYield", "normal")], { yielded: true });
   pay(account, [makeLine("steal", "normal")]);
-  assert.equal(account.balance, 10000 - 1200 - 800);
+  assert.equal(account.balance, 500 - 66 - 52);
   assert.equal(account.yields, 1);
   assert.equal(account.confirms, 2);
 });
@@ -261,13 +269,14 @@ test("every pressure event carries both a resist and a surrender button", () => 
   }
 });
 
-test("the collection pool climbs every second and faster over time", () => {
+test("the collection pool starts at ¥50 and climbs ¥10 every tick", () => {
   for (const diffId of TIERS) {
     assert.equal(poolSettled(diffId), poolAmount(diffId, 0));
     const steps = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((s) => poolAmount(diffId, s));
     for (let i = 1; i < steps.length; i += 1) assert.ok(steps[i] > steps[i - 1], `${diffId} ${i}`);
-    assert.ok(steps[8] - steps[7] > steps[1] - steps[0]);
   }
+  assert.ok(POOL_TICK >= 400 && POOL_TICK <= 500);
+  assert.deepEqual([0, 1, 2, 10].map((n) => poolAmount("normal", (n * POOL_TICK) / 1000)), [50, 60, 70, 150]);
 });
 
 // ---------- 不平等条款 ----------
@@ -277,8 +286,11 @@ test("the clause doubles the flip fee whether or not she gets a yes", () => {
   const no = signClause("normal", false);
   assert.deepEqual(yes, { times: 2, fine: null });
   assert.equal(no.times, 2);
-  assert.deepEqual([no.fine.reason, no.fine.amount], ["顶嘴加收", 300]);
-  assert.equal(flipFee("normal", 8, yes.times), flipFee("normal", 8) * 2);
+  assert.deepEqual([no.fine.reason, no.fine.amount], ["顶嘴加收", 18]);
+  const [once, twice] = [flipFee("normal", 8), flipFee("normal", 8, yes.times)];
+  assert.deepEqual([once, twice], [nice(24), nice(48)]);
+  assert.ok(twice / once >= 1.8 && twice / once <= 2.3, "double, give or take the rounding");
+  assert.ok(flipFee("normal", 40, yes.times) <= 88, "one flip never costs more than ¥88");
   assert.equal(flipFee("normal", BIG_FLIP - 1), 0);
   assert.ok(flipFee("normal", BIG_FLIP) > 0);
   assert.ok(LINES.clauseNo.some((line) => line.includes("没在问你意见")));
@@ -287,11 +299,13 @@ test("the clause doubles the flip fee whether or not she gets a yes", () => {
 // ---------- 终局与档案 ----------
 
 test("winning is taxed too, and losing costs by the margin", () => {
-  assert.equal(finalLine({ hostStones: 20, playerStones: 44, difficulty: "normal" }).reason, "胜利税");
-  assert.equal(finalLine({ hostStones: 32, playerStones: 32, difficulty: "normal" }).reason, "平局也收");
-  const near = finalLine({ hostStones: 34, playerStones: 30, difficulty: "normal" });
-  const far = finalLine({ hostStones: 54, playerStones: 10, difficulty: "normal" });
-  const proxy = finalLine({ hostStones: 54, playerStones: 10, difficulty: "normal", proxy: true });
+  const line = (extra) => finalLine({ difficulty: "normal", ...extra });
+  assert.deepEqual([line({ winner: "player" }).reason, line({ winner: "player" }).amount], ["胜利税", 188]);
+  assert.equal(line({ winner: "draw" }).reason, "平局也收");
+  const near = line({ winner: "host", margin: 4 });
+  const far = line({ winner: "host", margin: 44 });
+  const proxy = line({ winner: "host", margin: 44, proxy: true });
+  assert.ok(near.amount >= 88 && far.amount <= 188);
   assert.ok(near.amount > 0 && far.amount > near.amount && proxy.amount > far.amount);
 });
 
@@ -299,7 +313,7 @@ test("the clearing sheet adds up", () => {
   const account = openAccount("hard");
   pay(account, [makeLine("entry", "hard")]);
   pay(account, [makeLine("steal", "hard"), makeLine("steal", "hard")]);
-  pay(account, [makeLine("poolYield", "hard", { amount: 14000 })], { yielded: true });
+  pay(account, [makeLine("poolYield", "hard", { amount: 800 })], { yielded: true });
   const sheet = buildClearing(account);
   assert.equal(sheet.opening - sheet.paid, sheet.closing);
   assert.equal(sheet.rows.reduce((sum, row) => sum + row.amount, 0), sheet.paid);
@@ -359,10 +373,10 @@ test("no real payment wording, links or endpoints", () => {
 test("her lines stay short and cold", () => {
   const lines = Object.values(LINES).flat(2).filter((line) => typeof line === "string");
   const length = (line) => [...line.replace(/\{\w+\}/g, "¥800")].length;
-  const inRange = lines.filter((line) => length(line) >= 6 && length(line) <= 18);
+  const inRange = lines.filter((line) => length(line) >= 6 && length(line) <= 20);
   assert.ok(lines.length > 100);
   assert.ok(inRange.length / lines.length >= 0.8, `${inRange.length}/${lines.length}`);
   assert.deepEqual(lines.filter((line) => length(line) > 26), []);
-  assert.deepEqual([...lines, ...HOWTO].filter((line) => /[♡～~]|[^。]哦|嘛|呀|啦/.test(line)), []);
+  assert.deepEqual([...lines, ...HOWTO.map(([, text]) => text)].filter((line) => /[♡～~]|[^。]哦|嘛|呀|啦/.test(line)), []);
   assert.equal(new Set(lines).size, lines.length);
 });

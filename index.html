@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0d0508" />
-    <meta name="description" content="绛夜贡局：一盘黑白棋，一张要你亲手确认的账单。她执黑，你执白。" />
+    <meta name="description" content="绛夜贡局：五子棋和黑白棋两种玩法，一张要你亲手确认的账单。她执黑，你执白。" />
     <title>绛夜贡局</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
@@ -45,18 +45,23 @@
           <h1>绛夜贡局</h1>
           <p id="title-line">坐。先把余额亮出来，够不够玩一局？</p>
         </div>
+          <div class="modes" role="group" aria-label="选一种玩法">
+            <button class="mode on" data-mode="gomoku" type="button" aria-pressed="true"><b>五子棋</b><i>推荐</i></button>
+            <button class="mode" data-mode="othello" type="button" aria-pressed="false"><b>黑白棋</b></button>
+          </div>
+          <p class="mode-rule" id="mode-rule">先连成五颗的赢。她先手，规矩也是她的。</p>
         <div class="diffs" role="group" aria-label="选一档底注">
           <button class="diff" data-diff="normal" type="button">
-            <b>普通</b><i>底注 ×1 · 余额 ¥10,000</i><span>慢慢来。你这点余额，不急。</span>
+            <b>普通</b><i>底注 ×1 · 余额 ¥500</i><span>赢面给你看一眼，然后我来拿。</span>
           </button>
           <button class="diff" data-diff="hard" type="button">
-            <b>困难</b><i>底注 ×1.5 · 余额 ¥15,000</i><span>别走神。走一次，扣一次。</span>
+            <b>困难</b><i>底注 ×1.5 · 余额 ¥800</i><span>你连一颗，我废一颗。再收你钱。</span>
           </button>
           <button class="diff" data-diff="hell" type="button">
-            <b>地狱</b><i>底注 ×3 · 余额 ¥30,000</i><span>进来就别看余额了。看了也留不住。</span>
+            <b>地狱</b><i>底注 ×2.5 · 余额 ¥1,500</i><span>你快赢的时候，才是最贵的时候。</span>
           </button>
           <button class="diff" data-diff="supreme" type="button">
-            <b>至高</b><i>底注 ×5 · 余额 ¥50,000</i><span>我不陪你玩。我是来收账的。</span>
+            <b>至高</b><i>底注 ×4 · 余额 ¥3,000</i><span>别想赢。来这儿，就是给我送钱的。</span>
           </button>
         </div>
         <footer class="ledger" aria-label="你的档案">
@@ -93,7 +98,7 @@
       <aside class="tab" id="tab" aria-label="你的账户">
         <div class="acct">
           <small class="acct-title">你的账户</small>
-          <strong class="acct-balance num" id="acct-balance">¥10,000</strong>
+          <strong class="acct-balance num" id="acct-balance">¥500</strong>
           <span class="acct-delta num" id="acct-delta" aria-hidden="true"></span>
           <div class="acct-bar" role="progressbar" aria-label="剩余余额" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="acct-bar">
             <i id="acct-fill"></i>
@@ -102,7 +107,7 @@
             <span id="acct-state">可用</span>
             <b class="num" id="acct-pct">100%</b>
           </div>
-          <p class="acct-opening">初始余额 <b class="num" id="acct-opening">¥10,000</b></p>
+          <p class="acct-opening">初始余额 <b class="num" id="acct-opening">¥500</b></p>
         </div>
         <p class="acct-pending" id="acct-pending" hidden></p>
         <div class="entries">
@@ -142,7 +147,7 @@
             <strong id="popup-title">绛夜的购物车</strong>
             <p id="popup-text"></p>
             <div class="popup-actions">
-              <button id="btn-popup-pay" class="btn yield" type="button">代付 ¥900</button>
+              <button id="btn-popup-pay" class="btn yield" type="button">代付 ¥66</button>
               <button id="btn-popup-close" class="btn" type="button">关掉</button>
             </div>
           </div>
@@ -152,6 +157,7 @@
         <div class="controls">
           <button id="btn-object" class="btn catch" type="button" disabled>抓住她</button>
           <button id="btn-reject" class="btn" type="button" disabled>不听她的</button>
+          <button id="btn-gift" class="btn gift" type="button">送她一子</button>
           <button id="btn-skip" class="btn" type="button">快进</button>
           <button id="btn-restart" class="btn" type="button">重开</button>
         </div>
@@ -184,6 +190,7 @@
             <div><dt>被榨干比例</dt><dd class="num" id="clear-drained">0%</dd></div>
             <div><dt>亲手确认</dt><dd class="num" id="clear-confirms">0 次</dd></div>
             <div><dt>主动屈服</dt><dd class="num" id="clear-yields">0 次</dd></div>
+              <div class="deaths"><dt>亲手送死</dt><dd class="num" id="clear-deaths">0 次</dd></div>
           </dl>
           <ul class="clear-rows" id="clear-rows"></ul>
           <footer>
@@ -206,7 +213,8 @@
         <ul class="slip-rows" id="slip-rows"></ul>
         <div class="slip-total"><span>应付</span><b class="num" id="slip-total">¥0</b></div>
         <p class="slip-after"><span id="slip-after-label">划出后余额</span><b class="num" id="slip-after">¥0</b></p>
-        <button id="btn-slip" class="btn confirm" type="button">确认划出 ¥0</button>
+        <label class="pledge" id="slip-pledge" hidden><input type="checkbox" id="slip-check" /><i aria-hidden="true"></i><span id="slip-pledge-text"></span></label>
+          <button id="btn-slip" class="btn confirm" type="button">确认划出 ¥0</button>
       </div>
     </div>
 
@@ -216,6 +224,7 @@
         <small id="quote-title">报价 · <span id="quote-reason"></span></small>
         <p class="slip-line" id="quote-line" aria-live="polite"></p>
         <div class="tiers" id="quote-tiers" role="group" aria-label="选一档报价"></div>
+        <label class="pledge" id="quote-pledge" hidden><input type="checkbox" id="quote-check" /><i aria-hidden="true"></i><span id="quote-pledge-text"></span></label>
         <button id="btn-quote" class="btn confirm" type="button" disabled>先选一档</button>
       </div>
     </div>
@@ -234,6 +243,7 @@
 
     <div id="pool" class="layer pool-layer" role="dialog" aria-modal="true" aria-labelledby="pool-title" hidden>
       <div class="pool-press" id="pool-press" aria-hidden="true"></div>
+      <div class="pool-face" aria-hidden="true"><img src="assets/host-tease.jpg" alt="" /></div>
       <div class="scene">
         <strong id="pool-title">强制征收</strong>
         <b class="pool-amount num" id="pool-amount">¥0</b>
@@ -265,7 +275,7 @@
         <div class="ask-body">
           <strong id="clause-title">补充条款</strong>
           <p id="clause-text"></p>
-          <p class="ask-note">翻子费 <s class="num" id="clause-old">¥80</s> <b class="num" id="clause-new">¥160</b> / 颗，本局有效</p>
+          <p class="ask-note">翻子费 <s class="num" id="clause-old">¥6</s> <b class="num" id="clause-new">¥12</b> / 颗，本局有效</p>
           <div class="ask-actions clause-actions">
             <button id="btn-clause-yes" class="btn yield big" type="button">同意，调高</button>
             <button id="btn-clause-no" class="btn tiny" type="button">不同意</button>
@@ -295,7 +305,7 @@
         <div class="ask-body">
           <strong id="offer-title">这一手由她来下</strong>
           <p id="offer-text"></p>
-          <p class="ask-note">这一手 <b class="num" id="offer-price">¥600</b>。输了，清算再加五成。</p>
+          <p class="ask-note">这一手 <b class="num" id="offer-price">¥38</b>。输了，清算再加五成。</p>
           <div class="ask-actions">
             <button id="btn-offer-yes" class="btn yield" type="button">让她下</button>
             <button id="btn-offer-no" class="btn" type="button">自己下</button>
@@ -304,7 +314,43 @@
       </div>
     </div>
 
-    <div id="howto" class="layer" role="dialog" aria-modal="true" aria-labelledby="howto-title" hidden>
+    <div id="first" class="layer" role="dialog" aria-modal="true" aria-labelledby="first-title" hidden>
+        <div class="ask">
+          <div class="ask-art"><img src="assets/host-tease.jpg" alt="" /></div>
+          <div class="ask-body">
+            <strong id="first-title">谁先手</strong>
+            <p id="first-text">五子棋，先手占尽便宜。这个便宜，是我的。</p>
+            <p class="ask-note">她先手，第一颗就占正中。想抢，就得花钱。</p>
+            <div class="ask-actions">
+              <button id="btn-first-buy" class="btn confirm" type="button">花钱买先手 · 亲手确认 ¥52</button>
+              <button id="btn-first-yield" class="btn" type="button">认命后手 · 免费</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="allin" class="layer danger" role="dialog" aria-modal="true" aria-labelledby="allin-title" hidden>
+        <div class="ask">
+          <div class="ask-art"><img src="assets/host-win.jpg" alt="" /></div>
+          <div class="ask-body">
+            <strong id="allin-title">最后一点生活费</strong>
+            <p id="allin-text">就剩这点了？那就全押上。</p>
+            <p class="ask-note" id="allin-note">押上以后，后面每一笔都翻倍。</p>
+            <div class="ask-actions">
+              <button id="btn-allin-yes" class="btn confirm" type="button">把最后生活费全押上 · 送死加倍</button>
+              <button id="btn-allin-no" class="btn" type="button">认怂，按原价继续</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="flash" class="flash" aria-live="assertive" hidden>
+        <div class="flash-art"><img id="flash-art" src="assets/host-win.jpg" alt="" /></div>
+        <p class="flash-line" id="flash-line"></p>
+        <button id="btn-flash" class="btn confirm" type="button" hidden>我认，继续看账单</button>
+      </div>
+
+      <div id="howto" class="layer" role="dialog" aria-modal="true" aria-labelledby="howto-title" hidden>
       <div class="rules">
         <h2 id="howto-title">规矩</h2>
         <ol id="howto-list"></ol>

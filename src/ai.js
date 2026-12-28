@@ -345,6 +345,22 @@ function shuffle(list) {
   }
 }
 
+/** 他最值钱的一颗：角 > 边 > 权重高的格子。送她一子时拿的就是这颗。 */
+export function keyStone(board, color) {
+  let best = null;
+  for (let r = 0; r < SIZE; r += 1) {
+    for (let c = 0; c < SIZE; c += 1) {
+      if (board[r][c] !== color) continue;
+      const edgeR = r === 0 || r === SIZE - 1;
+      const edgeC = c === 0 || c === SIZE - 1;
+      const value = (edgeR && edgeC ? 100 : edgeR || edgeC ? 40 : 0) + 8 - Math.abs(r - 3.5) - Math.abs(c - 3.5);
+      if (!best || value > best.value) best = { cell: { r, c }, value };
+    }
+  }
+  return best?.cell || null;
+}
+
+/** 四档难度。带 gomoku、smear、forbid、dead 字样的只管五子棋和送死格，其余两种棋共用。 */
 export const DIFFICULTIES = {
   normal: {
     id: "normal",
@@ -372,7 +388,13 @@ export const DIFFICULTIES = {
     poolMs: 11000,
     pressEvery: 3,
     resistTaps: 6,
+    smearChance: 0.75,
+    smearCap: 2,
+    forbidChance: 0.5,
+    deadChance: 0.7,
+    doubleMove: 0,
     blurb: "慢慢来。你这点余额，不急。",
+    gomokuBlurb: "赢面给你看一眼，然后我来拿。",
   },
   hard: {
     id: "hard",
@@ -400,7 +422,13 @@ export const DIFFICULTIES = {
     poolMs: 10000,
     pressEvery: 3,
     resistTaps: 8,
+    smearChance: 0.8,
+    smearCap: 3,
+    forbidChance: 0.7,
+    deadChance: 0.75,
+    doubleMove: 0,
     blurb: "别走神。走一次，扣一次。",
+    gomokuBlurb: "你连一颗，我废一颗。再收你钱。",
   },
   hell: {
     id: "hell",
@@ -428,7 +456,13 @@ export const DIFFICULTIES = {
     poolMs: 9000,
     pressEvery: 2,
     resistTaps: 10,
+    smearChance: 0.9,
+    smearCap: 4,
+    forbidChance: 0.85,
+    deadChance: 0.8,
+    doubleMove: 0.12,
     blurb: "进来就别看余额了。看了也留不住。",
+    gomokuBlurb: "你快赢的时候，才是最贵的时候。",
   },
   supreme: {
     id: "supreme",
@@ -456,6 +490,12 @@ export const DIFFICULTIES = {
     poolMs: 8000,
     pressEvery: 2,
     resistTaps: 12,
+    smearChance: 0.95,
+    smearCap: 5,
+    forbidChance: 1,
+    deadChance: 0.85,
+    doubleMove: 0.2,
     blurb: "我不陪你玩。我是来收账的。",
+    gomokuBlurb: "别想赢。来这儿，就是给我送钱的。",
   },
 };

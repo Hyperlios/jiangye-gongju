@@ -4,55 +4,94 @@
  */
 
 export const STAKES = {
-  normal: { label: "×1", rate: 1, opening: 10000 },
-  hard: { label: "×1.5", rate: 1.5, opening: 15000 },
-  hell: { label: "×3", rate: 3, opening: 30000 },
-  supreme: { label: "×5", rate: 5, opening: 50000 },
+  normal: { label: "×1", rate: 1, opening: 500 },
+  hard: { label: "×1.5", rate: 1.5, opening: 800 },
+  hell: { label: "×2.5", rate: 2.5, opening: 1500 },
+  supreme: { label: "×4", rate: 4, opening: 3000 },
 };
 
 /** 她一手翻到这个数，就要收翻子费。签过条款之后门槛更低。 */
 export const BIG_FLIP = 5;
-export const FLIP_FEE = 80;
+export const FLIP_FEE = 3;
 
 /** 每一笔的底价（×1 档）和账目名。没有对价，只有理由。 */
 export const CHARGES = {
-  entry: { reason: "棋局入场税", base: 500 },
-  steal: { reason: "走神罚金", base: 800 },
-  fake: { reason: "喊错加收", base: 800 },
-  corner: { reason: "丢角罚金", base: 800 },
-  follow: { reason: "明知是坑还落子", base: 800 },
-  refuse: { reason: "顶嘴加收", base: 300 },
+  entry: { reason: "入场税", base: 28 },
+  first: { reason: "买先手", base: 52 },
+  steal: { reason: "走神罚金", base: 52 },
+  fake: { reason: "喊错加收", base: 38 },
+  corner: { reason: "丢角罚金", base: 38 },
+  follow: { reason: "明知是坑还落子", base: 52 },
+  refuse: { reason: "顶嘴加收", base: 18 },
   flip: { reason: "翻子费", base: FLIP_FEE * BIG_FLIP },
-  offer: { reason: "她替你动手", base: 600 },
-  cart: { reason: "替她清空购物车（没你的份）", base: 900 },
-  time: { reason: "占用她的时间", base: 600 },
-  tap: { reason: "没挣开", base: 1600 },
-  tapYield: { reason: "主动松手", base: 1200 },
-  pool: { reason: "滚动账单", base: 300 },
-  poolYield: { reason: "滚动账单 · 主动结清", base: 300 },
-  press: { reason: "没推开", base: 1400 },
-  pressYield: { reason: "主动别躲", base: 1000 },
-  winTax: { reason: "胜利税", base: 1500 },
-  lossTax: { reason: "败局清算", base: 900 },
-  drawTax: { reason: "平局也收", base: 1000 },
+  chain: { reason: "连子抽水", base: 28 },
+  ruin: { reason: "差点赢她", base: 66 },
+  forbid: { reason: "违规双三", base: 66 },
+  offer: { reason: "她替你动手", base: 38 },
+  cart: { reason: "替她清空购物车（没你的份）", base: 66 },
+  time: { reason: "占用她的时间", base: 38 },
+  tap: { reason: "没挣开", base: 88 },
+  tapYield: { reason: "主动松手", base: 66 },
+  pool: { reason: "滚动账单", base: 50 },
+  poolYield: { reason: "滚动账单 · 主动结清", base: 50 },
+  press: { reason: "没推开", base: 88 },
+  pressYield: { reason: "主动别躲", base: 66 },
+  death: { reason: "送死认贡", base: 88 },
+  gift: { reason: "亲手送她一子", base: 66 },
+  allin: { reason: "最后生活费", base: 88 },
+  winTax: { reason: "胜利税", base: 188 },
+  lossTax: { reason: "败局清算", base: 88 },
+  drawTax: { reason: "平局也收", base: 99 },
 };
 
+/** 黑白棋一局的手数是五子棋的三四倍，这几样反复收的罚金打七折，整局才落在同一个数上。 */
+const REPEATED = ["steal", "corner", "follow", "fake"];
+export const lengthRate = (kind, mode) => (mode === "othello" && REPEATED.includes(kind) ? 0.7 : 1);
+
 /** 三档报价。最低那档从来不收，只用来被打回。 */
-export const QUOTE_TIERS = [300, 800, 2000];
-export const QUOTE_KINDS = ["follow", "fake", "corner"];
+export const QUOTE_TIERS = { small: [20, 52, 131], big: [30, 88, 200] };
+export const QUOTE_KINDS = ["follow", "fake", "corner", "ruin", "forbid"];
 
 export const RANKS = [
   { name: "路人", need: 0 },
-  { name: "备用钱包", need: 3000 },
-  { name: "随手提款机", need: 10000 },
-  { name: "自动报销器", need: 30000 },
-  { name: "无名账单", need: 80000 },
-  { name: "编号 #007", need: 200000 },
+  { name: "备用钱包", need: 200 },
+  { name: "随手提款机", need: 600 },
+  { name: "自动报销器", need: 1500 },
+  { name: "无名账单", need: 3500 },
+  { name: "编号 #007", need: 8000 },
 ];
 
 export const WARN_AT = 0.3;
 
-export const roundTo50 = (value) => Math.max(50, Math.round(value / 50) * 50);
+/** 账单上见得着的数字。乘完倍率都落到这上面，不出现 ¥73 这种。 */
+const NICE = [
+  18, 20, 28, 30, 38, 45, 52, 58, 66, 78, 88, 99, 108, 120, 131, 145, 158, 168, 188, 200, 220, 238, 258, 280, 300,
+  328, 358, 388, 420, 450, 488, 520, 588, 620, 666, 700, 758, 800, 888, 950, 999,
+];
+
+export function nice(value) {
+  if (value > 1024) return Math.round(value / 20) * 20;
+  return NICE.reduce((best, n) => (Math.abs(n - value) < Math.abs(best - value) ? n : best));
+}
+
+const DIGITS = "零一二三四五六七八九";
+
+/** 她嘴里的数：20 → 二十，120 → 一百二，1500 → 一千五。 */
+export function spoken(value) {
+  const n = Math.abs(Math.round(value));
+  if (n >= 10000) return String(n);
+  const [q, b, s, g] = String(n).padStart(4, "0").split("").map(Number);
+  if (q && b && !s && !g) return `${DIGITS[q]}千${DIGITS[b]}`;
+  if (!q && b && s && !g) return `${DIGITS[b]}百${DIGITS[s]}`;
+  let out = "";
+  if (q) out += `${DIGITS[q]}千`;
+  if (b) out += `${DIGITS[b]}百`;
+  else if (q && (s || g)) out += "零";
+  if (s) out += `${s === 1 && !out ? "" : DIGITS[s]}十`;
+  else if (b && g) out += "零";
+  if (g || !out) out += DIGITS[g];
+  return out;
+}
 
 export function formatYuan(value) {
   const n = Math.round(Number(value) || 0);
@@ -62,13 +101,13 @@ export function formatYuan(value) {
 export const rateOf = (difficulty) => (STAKES[difficulty] || STAKES.normal).rate;
 
 export const priceOf = (kind, difficulty, times = 1) =>
-  roundTo50(CHARGES[kind].base * rateOf(difficulty) * times);
+  nice(CHARGES[kind].base * rateOf(difficulty) * times);
 
 // ---------- 账户 ----------
 
 export function openAccount(difficulty) {
   const { opening } = STAKES[difficulty] || STAKES.normal;
-  return { opening, balance: opening, paid: 0, confirms: 0, yields: 0, entries: [] };
+  return { opening, balance: opening, paid: 0, confirms: 0, yields: 0, deaths: 0, entries: [] };
 }
 
 /** 唯一会动余额的地方。 */
@@ -82,6 +121,21 @@ export function pay(account, lines, { yielded = false } = {}) {
   account.entries.push(...lines.map(({ kind, reason, amount: cost }) => ({ kind, reason, amount: cost })));
   return amount;
 }
+
+/** 亲手把赢面、子、饭钱送过去，单独记一笔。 */
+export function markDeath(account) {
+  account.deaths += 1;
+  return account.deaths;
+}
+
+/** 余额头一回掉到这条线以下，她来劝你把饭钱也押上。 */
+export const LAST_AT = 0.25;
+
+export const nearBottom = ({ opening, balance }) => balance < opening * LAST_AT;
+
+/** 押上最后生活费：剩多少拿多少，已经空了就写欠条。 */
+export const allInAmount = (account, difficulty) =>
+  account.balance > 0 ? account.balance : priceOf("allin", difficulty);
 
 export function accountState({ opening, balance, paid }) {
   const ratio = balance / opening;
@@ -105,12 +159,53 @@ export function makeLine(kind, difficulty, { amount, times = 1 } = {}) {
 
 export const sumLines = (lines) => lines.reduce((sum, line) => sum + line.amount, 0);
 
-/** 交得越多，按钮上的字越低声下气。 */
-export function confirmLabel(account, amount) {
+/** 0 刚坐下，1 交顺手了，2 见底。 */
+export function shameStage(account) {
   const share = account.paid / account.opening;
-  const verb = share >= 0.55 ? "谢谢收下" : share >= 0.2 ? "乖乖交出" : "确认划出";
-  return `${verb} ${formatYuan(amount)}`;
+  return account.balance <= 0 || share >= 0.65 ? 2 : share >= 0.25 ? 1 : 0;
 }
+
+const CONFIRMS = [
+  ["确认划出 {sum}"],
+  ["我活该 · 乖乖交出 {sum}", "闭嘴打钱 · {sum}"],
+  ["谢谢姐姐收走我的钱 · {sum}", "我是提款机 · 跪着交 {sum}", "连饭钱都交出去 · {sum}"],
+];
+
+/** 交得越多，按钮上的字越没有人样。 */
+export function confirmLabel(account, amount) {
+  const pool = CONFIRMS[shameStage(account)];
+  return pool[account.confirms % pool.length].replace("{sum}", formatYuan(amount));
+}
+
+// ---------- 屈辱勾选 ----------
+
+export const PLEDGES = {
+  useless: "我承认自己没用，自愿把这笔钱交出来",
+  played: "就算被当面耍着玩，我也愿意乖乖打钱",
+  unworthy: "我不配赢，谢谢姐姐收下我的钱",
+};
+
+const PLAYED = new Set(["ruin", "forbid", "steal", "follow", "fake", "offer"]);
+const ALWAYS = new Set(["death", "gift", "allin", "winTax", "ruin", "forbid"]);
+
+/**
+ * 这张单要不要先勾一句。送死、胜利税、报价打回必勾；别的看金额大不大。
+ * 返回 null 就是不用勾。
+ */
+export function makePledge(account, lines, { afterReject = false } = {}) {
+  const kinds = lines.map((line) => line.kind);
+  const heavy = sumLines(lines) >= account.opening * 0.17;
+  if (!afterReject && !heavy && !kinds.some((kind) => ALWAYS.has(kind))) return null;
+  const text = kinds.includes("winTax") || kinds.includes("death") || kinds.includes("gift")
+    ? PLEDGES.unworthy
+    : kinds.some((kind) => PLAYED.has(kind)) || afterReject
+      ? PLEDGES.played
+      : PLEDGES.useless;
+  return { text, checked: false };
+}
+
+/** 没勾，就按不下去。 */
+export const canConfirm = (pledge) => !pledge || pledge.checked;
 
 /** 普通账目至少隔几手才递一张；挤在一起的先挂着，挂账不动余额。 */
 export const SLIP_GAP = 3;
@@ -133,10 +228,11 @@ export function shouldAsk({ hostMoves, lastAsk, confirms, pending }) {
 
 export function makeQuote(kind, difficulty) {
   const rate = rateOf(difficulty);
+  const tiers = kind === "ruin" || kind === "forbid" ? QUOTE_TIERS.big : QUOTE_TIERS.small;
   return {
     kind,
     reason: CHARGES[kind].reason,
-    tiers: QUOTE_TIERS.map((base) => ({ amount: roundTo50(base * rate), rejected: false })),
+    tiers: tiers.map((base) => ({ amount: nice(base * rate), rejected: false })),
     chosen: -1,
     refusals: 0,
   };
@@ -168,15 +264,18 @@ export const quoteAmount = (quote) => (quote.chosen > 0 ? quote.tiers[quote.chos
 
 // ---------- 滚动征收池 ----------
 
-/** 每秒往上滚，越拖越快。 */
+/** 每跳一下加一档，这是一跳的毫秒数。 */
+export const POOL_TICK = 450;
+
+/** ¥50 起跳，每跳 +¥10，按倍率放大。 */
 export function poolAmount(difficulty, seconds) {
-  const s = Math.max(0, Math.floor(seconds));
-  return roundTo50((CHARGES.pool.base + 110 * s + 14 * s * s) * rateOf(difficulty));
+  const ticks = Math.max(0, Math.floor((seconds * 1000) / POOL_TICK + 1e-6));
+  return Math.round((CHARGES.pool.base + 10 * ticks) * rateOf(difficulty));
 }
 
-/** 压住了，只留起步价挂账；拖到底，加五成。 */
+/** 压住了，只留起步价挂账；拖到底，再加两成。 */
 export const poolSettled = (difficulty) => poolAmount(difficulty, 0);
-export const poolBurst = (difficulty, seconds) => roundTo50(poolAmount(difficulty, seconds) * 1.5);
+export const poolBurst = (difficulty, seconds) => Math.round((poolAmount(difficulty, seconds) * 1.2) / 10) * 10;
 
 // ---------- 不平等条款 ----------
 
@@ -188,18 +287,20 @@ export function signClause(difficulty, agreed) {
 /** 她这一手该不该收翻子费，收多少。 */
 export function flipFee(difficulty, flips, times = 1) {
   if (flips < (times > 1 ? BIG_FLIP - 1 : BIG_FLIP)) return 0;
-  return roundTo50(flips * FLIP_FEE * times * rateOf(difficulty));
+  return nice(Math.min(88, flips * FLIP_FEE * times) * rateOf(difficulty));
 }
 
 // ---------- 终局 ----------
 
-/** 赢了收胜利税，输了按差额收，平局也收。 */
-export function finalLine({ hostStones, playerStones, difficulty, proxy = false }) {
-  const diff = hostStones - playerStones;
-  if (diff < 0) return makeLine("winTax", difficulty);
-  if (diff === 0) return makeLine("drawTax", difficulty);
-  const amount = (CHARGES.lossTax.base + diff * 35) * rateOf(difficulty) * (proxy ? 1.5 : 1);
-  return makeLine("lossTax", difficulty, { amount: roundTo50(amount) });
+/**
+ * 赢了收胜利税，输了按难看程度收，平局也收。
+ * margin：黑白棋是差几颗子，五子棋是输得有多快。
+ */
+export function finalLine({ winner, margin = 0, difficulty, proxy = false }) {
+  if (winner === "player") return makeLine("winTax", difficulty);
+  if (winner === "draw") return makeLine("drawTax", difficulty);
+  const base = Math.min(188, (CHARGES.lossTax.base + Math.max(0, margin) * 2) * (proxy ? 1.5 : 1));
+  return makeLine("lossTax", difficulty, { amount: nice(base * rateOf(difficulty)) });
 }
 
 /** 同名账目并成一行。 */
@@ -222,6 +323,7 @@ export function buildClearing(account) {
     paid: account.paid,
     drained: state.drained,
     yields: account.yields,
+    deaths: account.deaths,
     confirms: account.confirms,
     overdrawn: state.overdrawn,
     empty: state.empty,
@@ -230,6 +332,9 @@ export function buildClearing(account) {
 }
 
 // ---------- 档案编号 ----------
+
+/** 旧版账本的数字大二十倍，搬过来时折算一次。 */
+export const migrateTotal = (old) => Math.max(0, Math.round((Number(old) || 0) / 20));
 
 export function rankFor(total) {
   let index = 0;

@@ -8,6 +8,7 @@ const required = [
   "styles.css",
   "src/game.js",
   "src/othello.js",
+  "src/gomoku.js",
   "src/ai.js",
   "src/ai-worker.js",
   "src/dialogue.js",

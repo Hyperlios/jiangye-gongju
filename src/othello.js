@@ -74,10 +74,11 @@ export function countStones(board) {
   let black = 0;
   let white = 0;
   let empty = 0;
-  for (let r = 0; r < SIZE; r += 1) {
-    for (let c = 0; c < SIZE; c += 1) {
-      if (board[r][c] === BLACK) black += 1;
-      else if (board[r][c] === WHITE) white += 1;
+  // 两种棋盘共用（8×8 与 11×11），按实际尺寸数。
+  for (const row of board) {
+    for (const cell of row) {
+      if (cell === BLACK) black += 1;
+      else if (cell === WHITE) white += 1;
       else empty += 1;
     }
   }

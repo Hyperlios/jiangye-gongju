@@ -150,14 +150,22 @@ export function createAudio(isOn) {
       bell(0.23, 880, 0.17);
     }),
     /** 余额抽血：一路往下掉的低音，金额越大掉得越久。 */
-    drain: guard((amount = 500) => {
-      const dur = Math.min(1.5, 0.55 + amount / 6000);
+    drain: guard((amount = 28) => {
+      const dur = Math.min(1.5, 0.55 + amount / 300);
       tone({ at: 0.34, freq: 196, to: 41, dur, gain: 0.3, attack: 0.03, send: 0.1 });
       tone({ at: 0.34, freq: 98, to: 36, dur: dur + 0.1, gain: 0.16, type: "triangle", attack: 0.05, send: 0.1 });
-      const ticks = Math.min(12, 4 + Math.floor(amount / 400));
+      const ticks = Math.min(12, 4 + Math.floor(amount / 20));
       for (let i = 0; i < ticks; i += 1) {
         hiss({ at: 0.36 + (i / ticks) * dur * 0.8, dur: 0.008, gain: 0.08, freq: 1800 - i * 90, q: 2, send: 0 });
       }
+    }),
+    /** 突脸：低频撞上来，压一层碎声，半秒内收干净。 */
+    slam: guard((heavy) => {
+      tone({ freq: heavy ? 118 : 138, to: 30, dur: heavy ? 0.6 : 0.4, gain: heavy ? 0.6 : 0.46, attack: 0.002, send: 0.12 });
+      tone({ freq: 61, to: 38, dur: 0.34, gain: 0.26, type: "triangle", attack: 0.002, send: 0.05 });
+      hiss({ dur: 0.05, gain: 0.42, freq: 900, to: 260, q: 0.7, send: 0.15 });
+      hiss({ at: 0.02, dur: 0.16, gain: 0.1, freq: 3600, to: 700, q: 1.2, send: 0.25 });
+      if (heavy) tone({ at: 0.11, freq: 92, to: 28, dur: 0.5, gain: 0.34, attack: 0.002, send: 0.2 });
     }),
     /** 报价被打回：两下冷脆的否定。 */
     reject: guard(() => {
