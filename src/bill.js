@@ -1,194 +1,244 @@
 /**
- * 「今晚账单」：纯逻辑，不碰 DOM。
- * 所有商品与金额都是虚构的游戏分数，没有任何真实支付入口。
+ * 账户、划款单、三档报价、滚动征收池、不平等条款、清算单。
+ * 只有纯计算，不碰页面。钱只有一条出口：pay()，由玩家亲手点了确认才会被调用。
  */
 
-/** 每档的加单倍率；棋差底价仍由 DIFFICULTIES.pointsPerStone 决定。 */
-export const STAKES = { normal: 1, hard: 1.5, hell: 3, supreme: 5 };
-
-/** 每种事件：为什么被记账 + 她替你勾了什么。 */
-export const MENU = {
-  steal: {
-    reasons: ["没看住棋盘", "你走神了", "趁你眨眼", "你在看她的脸"],
-    items: [
-      ["罚单", 500],
-      ["加一瓶黑皮诺", 680],
-      ["她的宵夜", 380],
-      ["两杯尼格罗尼", 360],
-      ["续一小时包厢", 580],
-      ["鱼子酱小食", 760],
-    ],
-  },
-  follow: {
-    reasons: ["乖乖听话", "她说放你就放", "一句话的事", "没问价"],
-    items: [
-      ["加单费", 900],
-      ["刚看中的红底鞋", 1800],
-      ["丝绒手套一双", 720],
-      ["新色口红三支", 960],
-      ["她点的那支香槟", 1280],
-      ["真丝披肩", 1360],
-    ],
-  },
-  offer: {
-    reasons: ["把手交给她", "花钱买清闲", "你只管坐着"],
-    items: [
-      ["代劳费", 1200],
-      ["赎手费", 1500],
-      ["她的美甲", 880],
-      ["一小时肩颈按摩，她的", 1080],
-    ],
-  },
-  redirect: {
-    reasons: ["好位置让给她", "心软了", "你先松的手"],
-    items: [
-      ["谢礼，你付", 980],
-      ["珍珠耳钉", 1680],
-      ["勃艮第一支", 1380],
-      ["后排专车接送", 760],
-    ],
-  },
-  tap: {
-    reasons: ["手没挣开", "被她牵着", "力气不够"],
-    items: [
-      ["牵手计时费", 800],
-      ["压在手下的那杯酒", 640],
-      ["细链手镯", 1480],
-      ["护手霜礼盒", 560],
-    ],
-  },
-  special: {
-    reasons: ["忘了推开她", "你没躲", "失神太久"],
-    items: [
-      ["香槟塔一座", 3800],
-      ["黑金小礼服", 4600],
-      ["整晚包场", 5200],
-      ["那瓶香水，整套", 2900],
-    ],
-  },
-  crimson: {
-    reasons: ["酒染了满桌", "没压住绯红", "桌布洗不掉了"],
-    items: [
-      ["天鹅绒桌布", 2200],
-      ["洒掉的那瓶年份酒", 3200],
-      ["整面酒墙", 3600],
-      ["清洁费", 1600],
-    ],
-  },
-  bigFlip: {
-    reasons: ["她高兴了", "庆祝一下", "她笑出声了"],
-    items: [
-      ["开香槟", 1280],
-      ["请全场喝一轮", 1580],
-      ["点了支爵士乐队", 1880],
-      ["甜品全要", 680],
-    ],
-  },
-  fake: {
-    reasons: ["冤枉了她", "抓空了", "碰到她手了"],
-    items: [
-      ["压惊酒", 520],
-      ["赔罪花束", 660],
-      ["耳环保养费", 420],
-    ],
-  },
+export const STAKES = {
+  normal: { label: "×1", rate: 1, opening: 10000 },
+  hard: { label: "×1.5", rate: 1.5, opening: 15000 },
+  hell: { label: "×3", rate: 3, opening: 30000 },
+  supreme: { label: "×5", rate: 5, opening: 50000 },
 };
 
-/** 她一次翻走这么多子，就会高兴到想花钱。 */
-// 结算 1 点 = 小票上的 ¥10。
-export const YUAN_PER_POINT = 10;
-
+/** 她一手翻到这个数，就要收翻子费。签过条款之后门槛更低。 */
 export const BIG_FLIP = 5;
+export const FLIP_FEE = 80;
+
+/** 每一笔的底价（×1 档）和账目名。没有对价，只有理由。 */
+export const CHARGES = {
+  entry: { reason: "棋局入场税", base: 500 },
+  steal: { reason: "走神罚金", base: 800 },
+  fake: { reason: "喊错加收", base: 800 },
+  corner: { reason: "丢角罚金", base: 800 },
+  follow: { reason: "明知是坑还落子", base: 800 },
+  refuse: { reason: "顶嘴加收", base: 300 },
+  flip: { reason: "翻子费", base: FLIP_FEE * BIG_FLIP },
+  offer: { reason: "她替你动手", base: 600 },
+  cart: { reason: "替她清空购物车（没你的份）", base: 900 },
+  time: { reason: "占用她的时间", base: 600 },
+  tap: { reason: "没挣开", base: 1600 },
+  tapYield: { reason: "主动松手", base: 1200 },
+  pool: { reason: "滚动账单", base: 300 },
+  poolYield: { reason: "滚动账单 · 主动结清", base: 300 },
+  press: { reason: "没推开", base: 1400 },
+  pressYield: { reason: "主动别躲", base: 1000 },
+  winTax: { reason: "胜利税", base: 1500 },
+  lossTax: { reason: "败局清算", base: 900 },
+  drawTax: { reason: "平局也收", base: 1000 },
+};
+
+/** 三档报价。最低那档从来不收，只用来被打回。 */
+export const QUOTE_TIERS = [300, 800, 2000];
+export const QUOTE_KINDS = ["follow", "fake", "corner"];
 
 export const RANKS = [
-  { at: 0, name: "刚进门的", line: "门口那位，先把外套挂好。" },
-  { at: 8000, name: "记得住脸的", line: "哦，你。上次坐窗边那个。" },
-  { at: 30000, name: "老熟客", line: "老位子给你留了。酒也留了，贵的那种。" },
-  { at: 100000, name: "专属买单的", line: "别人递的卡我不接。你的，拿来。" },
-  { at: 300000, name: "绛夜的私人钱包", line: "出门忘带包了。还好带了你。" },
-  { at: 1000000, name: "不问价的那位", line: "你坐着就好。剩下的，我来花。" },
+  { name: "路人", need: 0 },
+  { name: "备用钱包", need: 3000 },
+  { name: "随手提款机", need: 10000 },
+  { name: "自动报销器", need: 30000 },
+  { name: "无名账单", need: 80000 },
+  { name: "编号 #007", need: 200000 },
 ];
 
-function choose(list, rng) {
-  return list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
+export const WARN_AT = 0.3;
+
+export const roundTo50 = (value) => Math.max(50, Math.round(value / 50) * 50);
+
+export function formatYuan(value) {
+  const n = Math.round(Number(value) || 0);
+  return `${n < 0 ? "-" : ""}¥${Math.abs(n).toLocaleString("en-US")}`;
 }
 
-const recent = [];
+export const rateOf = (difficulty) => (STAKES[difficulty] || STAKES.normal).rate;
 
-/** 生成一条加单。尽量不连着勾同一样东西。 */
-export function makeCharge(kind, { diffId = "normal", rng = Math.random } = {}) {
-  const menu = MENU[kind];
-  if (!menu) throw new Error(`unknown charge: ${kind}`);
-  const fresh = menu.items.filter(([item]) => !recent.includes(item));
-  const [item, price] = choose(fresh.length ? fresh : menu.items, rng);
-  recent.push(item);
-  if (recent.length > 5) recent.shift();
-  const stake = STAKES[diffId] || 1;
+export const priceOf = (kind, difficulty, times = 1) =>
+  roundTo50(CHARGES[kind].base * rateOf(difficulty) * times);
+
+// ---------- 账户 ----------
+
+export function openAccount(difficulty) {
+  const { opening } = STAKES[difficulty] || STAKES.normal;
+  return { opening, balance: opening, paid: 0, confirms: 0, yields: 0, entries: [] };
+}
+
+/** 唯一会动余额的地方。 */
+export function pay(account, lines, { yielded = false } = {}) {
+  const amount = lines.reduce((sum, line) => sum + line.amount, 0);
+  if (!(amount > 0)) return 0;
+  account.balance -= amount;
+  account.paid += amount;
+  account.confirms += 1;
+  if (yielded) account.yields += 1;
+  account.entries.push(...lines.map(({ kind, reason, amount: cost }) => ({ kind, reason, amount: cost })));
+  return amount;
+}
+
+export function accountState({ opening, balance, paid }) {
+  const ratio = balance / opening;
+  const percent = Math.max(0, Math.min(100, ratio > 0 ? Math.max(1, Math.round(ratio * 100)) : 0));
   return {
-    kind,
-    reason: choose(menu.reasons, rng),
-    item,
-    amount: Math.round((price * stake) / 10) * 10,
+    percent,
+    drained: Math.max(0, Math.round((paid / opening) * 100)),
+    overdrawn: balance < 0,
+    empty: balance <= 0,
+    warning: balance > 0 && ratio < WARN_AT,
+    /** 0 刚坐下 → 3 见底。交得越多，她话越少。 */
+    chill: balance <= 0 ? 3 : ratio < WARN_AT ? 2 : ratio < 0.7 ? 1 : 0,
   };
 }
 
-export function formatYuan(value) {
-  return `¥${Math.round(value).toLocaleString("en-US")}`;
+// ---------- 划款单 ----------
+
+export function makeLine(kind, difficulty, { amount, times = 1 } = {}) {
+  return { kind, reason: CHARGES[kind].reason, amount: amount ?? priceOf(kind, difficulty, times) };
 }
 
-export function sumCharges(entries) {
-  return entries.reduce((sum, entry) => sum + entry.amount, 0);
+export const sumLines = (lines) => lines.reduce((sum, line) => sum + line.amount, 0);
+
+/** 交得越多，按钮上的字越低声下气。 */
+export function confirmLabel(account, amount) {
+  const share = account.paid / account.opening;
+  const verb = share >= 0.55 ? "谢谢收下" : share >= 0.2 ? "乖乖交出" : "确认划出";
+  return `${verb} ${formatYuan(amount)}`;
 }
 
-/** 当前头衔、下一档，以及中间的进度（0–1）。 */
+/** 普通账目至少隔几手才递一张；挤在一起的先挂着，挂账不动余额。 */
+export const SLIP_GAP = 3;
+
+/** 一局中途最多递几张单。加上终局清算，最多七张。 */
+export const SLIP_CAP = 6;
+
+/** 走到第几手，最多递过几张。交得勤，她就来得少；一直扛着，她就一直来。 */
+export function slipRoom(hostMoves) {
+  return Math.min(SLIP_CAP, 2 + Math.floor(hostMoves / 5));
+}
+
+/** 挂账要不要现在就递单。额度没到就继续挂着，最后一起清算。 */
+export function shouldAsk({ hostMoves, lastAsk, confirms, pending }) {
+  if (confirms >= slipRoom(hostMoves)) return false;
+  return pending >= 4 || hostMoves - lastAsk >= SLIP_GAP;
+}
+
+// ---------- 三档报价 ----------
+
+export function makeQuote(kind, difficulty) {
+  const rate = rateOf(difficulty);
+  return {
+    kind,
+    reason: CHARGES[kind].reason,
+    tiers: QUOTE_TIERS.map((base) => ({ amount: roundTo50(base * rate), rejected: false })),
+    chosen: -1,
+    refusals: 0,
+  };
+}
+
+/** 同一条罚金最多挂两笔，再犯就算在这两笔里。翻子费每次金额不同，照挂。 */
+export function hang(pending, lines) {
+  for (const line of lines) {
+    if (line.kind === "flip" || pending.filter((old) => old.kind === line.kind).length < 2) pending.push(line);
+  }
+  return pending;
+}
+
+/** 选最低档：划掉、置灰、重选。其余档位放行。 */
+export function answerQuote(quote, index) {
+  const tier = quote.tiers[index];
+  if (!tier || tier.rejected) return "ignored";
+  if (index === 0) {
+    tier.rejected = true;
+    quote.refusals += 1;
+    quote.chosen = -1;
+    return "rejected";
+  }
+  quote.chosen = index;
+  return "accepted";
+}
+
+export const quoteAmount = (quote) => (quote.chosen > 0 ? quote.tiers[quote.chosen].amount : 0);
+
+// ---------- 滚动征收池 ----------
+
+/** 每秒往上滚，越拖越快。 */
+export function poolAmount(difficulty, seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  return roundTo50((CHARGES.pool.base + 110 * s + 14 * s * s) * rateOf(difficulty));
+}
+
+/** 压住了，只留起步价挂账；拖到底，加五成。 */
+export const poolSettled = (difficulty) => poolAmount(difficulty, 0);
+export const poolBurst = (difficulty, seconds) => roundTo50(poolAmount(difficulty, seconds) * 1.5);
+
+// ---------- 不平等条款 ----------
+
+/** 同意就翻倍；不同意，一样翻倍，再加一笔顶嘴费。 */
+export function signClause(difficulty, agreed) {
+  return { times: 2, fine: agreed ? null : makeLine("refuse", difficulty) };
+}
+
+/** 她这一手该不该收翻子费，收多少。 */
+export function flipFee(difficulty, flips, times = 1) {
+  if (flips < (times > 1 ? BIG_FLIP - 1 : BIG_FLIP)) return 0;
+  return roundTo50(flips * FLIP_FEE * times * rateOf(difficulty));
+}
+
+// ---------- 终局 ----------
+
+/** 赢了收胜利税，输了按差额收，平局也收。 */
+export function finalLine({ hostStones, playerStones, difficulty, proxy = false }) {
+  const diff = hostStones - playerStones;
+  if (diff < 0) return makeLine("winTax", difficulty);
+  if (diff === 0) return makeLine("drawTax", difficulty);
+  const amount = (CHARGES.lossTax.base + diff * 35) * rateOf(difficulty) * (proxy ? 1.5 : 1);
+  return makeLine("lossTax", difficulty, { amount: roundTo50(amount) });
+}
+
+/** 同名账目并成一行。 */
+export function groupEntries(entries) {
+  const rows = new Map();
+  for (const { reason, amount } of entries) {
+    const row = rows.get(reason) || { reason, count: 0, amount: 0 };
+    row.count += 1;
+    row.amount += amount;
+    rows.set(reason, row);
+  }
+  return [...rows.values()].sort((a, b) => b.amount - a.amount);
+}
+
+export function buildClearing(account) {
+  const state = accountState(account);
+  return {
+    opening: account.opening,
+    closing: account.balance,
+    paid: account.paid,
+    drained: state.drained,
+    yields: account.yields,
+    confirms: account.confirms,
+    overdrawn: state.overdrawn,
+    empty: state.empty,
+    rows: groupEntries(account.entries),
+  };
+}
+
+// ---------- 档案编号 ----------
+
 export function rankFor(total) {
   let index = 0;
-  while (index + 1 < RANKS.length && total >= RANKS[index + 1].at) index += 1;
-  const rank = RANKS[index];
-  const next = RANKS[index + 1] || null;
-  const progress = next ? (total - rank.at) / (next.at - rank.at) : 1;
-  return { index, rank, next, progress, missing: next ? next.at - total : 0 };
+  RANKS.forEach((rank, i) => {
+    if (total >= rank.need) index = i;
+  });
+  return { rank: RANKS[index], next: RANKS[index + 1] || null, index };
 }
 
-/**
- * 终局小票。加单在对局中已经实时入账，
- * 所以这里的 due 只有还没入账的棋差与代下加成，避免重复计算。
- */
-export function buildReceipt({ settlement, entries, hostStones, playerStones, pointsPerStone }) {
-  const base = settlement.base * YUAN_PER_POINT;
-  // 小票上写的是「差额加五成」，就只按差额算；听话的次数已经在加单里收过了。
-  const proxyBonus = settlement.proxyBonus > 0 ? Math.round(base * 0.5) : 0;
-  const merged = new Map();
-  for (const entry of entries) {
-    const row = merged.get(entry.item);
-    if (row) {
-      row.count += 1;
-      row.amount += entry.amount;
-    } else {
-      merged.set(entry.item, { label: entry.item, note: entry.reason, count: 1, amount: entry.amount });
-    }
-  }
-  const rows = [
-    {
-      label: "棋差买单",
-      note:
-        settlement.diff > 0
-          ? `${hostStones} 比 ${playerStones}，差 ${settlement.diff} 颗 × ${formatYuan(pointsPerStone * YUAN_PER_POINT)}`
-          : `${hostStones} 比 ${playerStones}，这项她没话说`,
-      count: 1,
-      amount: base,
-    },
-  ];
-  if (proxyBonus > 0) {
-    rows.push({ label: "代下加成", note: "手交出去过，差额加五成", count: 1, amount: proxyBonus });
-  }
-  rows.push(...merged.values());
-  const due = base + proxyBonus;
-  const addOns = sumCharges(entries);
-  return { rows, due, addOns, total: due + addOns };
-}
-
-/** 夜场的「今晚」到中午十二点才算过完。 */
 export function nightKey(date = new Date()) {
   const shifted = new Date(date.getTime() - 12 * 3600 * 1000);
   const pad = (n) => String(n).padStart(2, "0");

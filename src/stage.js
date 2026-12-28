@@ -1,4 +1,4 @@
-// 只管「怎么演」：打字机、数字跳涨、加单飘字、账单条。不碰棋局逻辑。
+// 只管「怎么演」：打字机、数字滚动、账目条。不碰棋局逻辑。
 import { formatYuan } from "./bill.js";
 
 const calm = () =>
@@ -29,7 +29,7 @@ export function createTypewriter(el, live) {
     span.classList.add("on");
     at += 1;
     const mark = span.textContent;
-    const pause = /[。？！…]/.test(mark) ? 210 : /[，、：]/.test(mark) ? 110 : 30;
+    const pause = /[。？！…]/.test(mark) ? 110 : /[，、：]/.test(mark) ? 50 : 18;
     timer = setTimeout(step, pause);
   };
 
@@ -72,29 +72,14 @@ export function rollTo(el, value, { from = Number(el.dataset.value || 0), ms = 6
   replay(el, "bump");
 }
 
-export function floatCharge(box, entry) {
-  const note = document.createElement("div");
-  note.className = "charge";
-  const amount = document.createElement("b");
-  amount.className = "num";
-  amount.textContent = `+${formatYuan(entry.amount)}`;
-  const why = document.createElement("span");
-  why.textContent = `${entry.reason} · ${entry.item}`;
-  note.append(amount, why);
-  box.append(note);
-  while (box.children.length > 3) box.firstElementChild.remove();
-  setTimeout(() => note.remove(), 2600);
-}
-
-export function billRow({ label, note, count = 1, amount }) {
+/** 一条划出记录：只有名目和数字，没有任何解释。 */
+export function billRow({ reason, count = 1, amount }) {
   const row = document.createElement("li");
   const name = document.createElement("span");
-  name.textContent = count > 1 ? `${label} ×${count}` : label;
-  const why = document.createElement("small");
-  why.textContent = note;
+  name.textContent = count > 1 ? `${reason} ×${count}` : reason;
   const price = document.createElement("b");
   price.className = "num";
-  price.textContent = formatYuan(amount);
-  row.append(name, price, why);
+  price.textContent = formatYuan(-amount);
+  row.append(name, price);
   return row;
 }

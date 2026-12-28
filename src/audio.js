@@ -3,8 +3,6 @@
  * 每个声音由「瞬态 + 主体 + 尾音」几层叠出来，再过一点房间混响。
  */
 
-const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-
 export function createAudio(isOn) {
   let ctx = null;
   let master = null;
@@ -107,23 +105,20 @@ export function createAudio(isOn) {
   };
 
   const sfx = {
-    /** 石子落在天鹅绒包木上：先脆后沉。 */
+    /** 硬木上落一颗石子：一声脆，一声闷，没有余韵。 */
     place: guard((hers) => {
-      const f = hers ? 196 : 262;
-      hiss({ dur: 0.022, gain: 0.22, freq: 3600, q: 0.8 });
-      tone({ freq: f * 4.1, to: f * 3.7, dur: 0.07, gain: 0.07 });
-      tone({ freq: f, to: f * 0.72, dur: 0.17, gain: 0.26, send: 0.35 });
+      const f = hers ? 150 : 185;
+      hiss({ dur: 0.014, gain: 0.34, freq: 3000, q: 0.7, send: 0.05 });
+      tone({ freq: f * 5.2, to: f * 4.4, dur: 0.035, gain: 0.1, send: 0 });
+      tone({ freq: f, to: f * 0.6, dur: 0.09, gain: 0.32, send: 0.08 });
     }),
-    /** 连翻：每翻一颗往上走一级，翻得越多越爽（或越疼）。 */
+    /** 连翻：一串干脆的磕碰，不走音阶。 */
     flips: guard((count, hers) => {
-      const root = hers ? 294 : 392;
       const steps = Math.min(count, 10);
       for (let i = 0; i < steps; i += 1) {
-        const f = root * 2 ** (PENTA[i] / 12);
-        const at = 0.1 + i * 0.062;
-        hiss({ at, dur: 0.014, gain: 0.07, freq: 4200, send: 0.05 });
-        tone({ at, freq: f, dur: 0.16, gain: 0.075, type: "triangle" });
-        tone({ at, freq: f * 2.76, dur: 0.05, gain: 0.02 });
+        const at = 0.09 + i * 0.055;
+        hiss({ at, dur: 0.012, gain: 0.17, freq: hers ? 2100 : 2700, q: 1.1, send: 0.03 });
+        tone({ at, freq: hers ? 420 : 520, to: hers ? 300 : 380, dur: 0.03, gain: 0.09, send: 0 });
       }
     }),
     /** 绛印暗涌：她动手脚的那一下。 */
@@ -133,31 +128,43 @@ export function createAudio(isOn) {
       tone({ freq: 329, to: 309, dur: 0.7, gain: 0.04, attack: 0.16, type: "triangle", send: 0.7 });
       hiss({ dur: 0.55, gain: 0.05, freq: 380, to: 1500, q: 3, attack: 0.3, send: 0.6 });
     }),
-    /** 抓包：一声响指。 */
+    /** 抓包：一声响指，干净收掉。 */
     snap: guard(() => {
-      hiss({ dur: 0.012, gain: 0.35, freq: 2100, q: 0.7, send: 0.5 });
-      hiss({ at: 0.018, dur: 0.05, gain: 0.55, freq: 1700, q: 2.4, send: 0.8 });
-      tone({ at: 0.018, freq: 1480, to: 900, dur: 0.05, gain: 0.12, send: 0.6 });
-      tone({ at: 0.12, freq: 784, dur: 0.5, gain: 0.06, send: 0.7 });
-      tone({ at: 0.18, freq: 1175, dur: 0.6, gain: 0.05, send: 0.7 });
+      hiss({ dur: 0.012, gain: 0.35, freq: 2100, q: 0.7, send: 0.2 });
+      hiss({ at: 0.018, dur: 0.045, gain: 0.55, freq: 1700, q: 2.4, send: 0.35 });
+      tone({ at: 0.018, freq: 1480, to: 900, dur: 0.05, gain: 0.12, send: 0.2 });
     }),
     miss: guard(() => {
       tone({ freq: 233, to: 175, dur: 0.24, gain: 0.12, type: "triangle" });
       tone({ at: 0.13, freq: 185, to: 123, dur: 0.36, gain: 0.13, type: "triangle", send: 0.5 });
     }),
-    /** 入账：抽屉弹开 + 两声金属铃，金额越大尾巴越长。 */
-    cash: guard((amount = 500) => {
-      const extra = Math.min(4, Math.floor(amount / 1500));
-      hiss({ dur: 0.03, gain: 0.2, freq: 1300, q: 1.2 });
-      hiss({ at: 0.05, dur: 0.02, gain: 0.14, freq: 5200, q: 1 });
+    /** 划款确认：键程到底的一下，加两声硬的「叮——咚」。 */
+    confirm: guard(() => {
+      hiss({ dur: 0.012, gain: 0.32, freq: 2400, q: 0.9, send: 0.05 });
+      tone({ freq: 170, to: 95, dur: 0.07, gain: 0.3, send: 0 });
       const bell = (at, f, g) => {
-        [1, 2.01, 2.98, 4.17].forEach((m, i) =>
-          tone({ at, freq: f * m, dur: 0.75 / (1 + i * 0.7), gain: g / (1 + i * 1.3), attack: 0.002, send: 0.6 }),
-        );
+        tone({ at, freq: f, dur: 0.34, gain: g, attack: 0.002, send: 0.18 });
+        tone({ at, freq: f * 2.76, dur: 0.09, gain: g * 0.35, attack: 0.002, send: 0.1 });
       };
-      bell(0.07, 1568, 0.1);
-      bell(0.15, 2093, 0.11);
-      for (let i = 0; i < extra; i += 1) bell(0.26 + i * 0.07, 2093 * 2 ** (PENTA[i + 1] / 12), 0.055);
+      bell(0.08, 1319, 0.15);
+      bell(0.23, 880, 0.17);
+    }),
+    /** 余额抽血：一路往下掉的低音，金额越大掉得越久。 */
+    drain: guard((amount = 500) => {
+      const dur = Math.min(1.5, 0.55 + amount / 6000);
+      tone({ at: 0.34, freq: 196, to: 41, dur, gain: 0.3, attack: 0.03, send: 0.1 });
+      tone({ at: 0.34, freq: 98, to: 36, dur: dur + 0.1, gain: 0.16, type: "triangle", attack: 0.05, send: 0.1 });
+      const ticks = Math.min(12, 4 + Math.floor(amount / 400));
+      for (let i = 0; i < ticks; i += 1) {
+        hiss({ at: 0.36 + (i / ticks) * dur * 0.8, dur: 0.008, gain: 0.08, freq: 1800 - i * 90, q: 2, send: 0 });
+      }
+    }),
+    /** 报价被打回：两下冷脆的否定。 */
+    reject: guard(() => {
+      [0, 0.12].forEach((at) => {
+        hiss({ at, dur: 0.01, gain: 0.3, freq: 3400, q: 1.4, send: 0 });
+        tone({ at, freq: 208, to: 196, dur: 0.085, gain: 0.13, type: "square", attack: 0.002, send: 0 });
+      });
     }),
     /** 连打：progress 0→1，鼓点越来越高、越来越紧。 */
     drum: guard((progress) => {
@@ -173,12 +180,17 @@ export function createAudio(isOn) {
         tone({ at: 0.72 + i * 0.86, freq: 56, to: 42, dur: 0.14, gain: 0.22, send: 0 });
       }
     }),
+    /** 有话要问你：指节敲两下桌面。 */
     invite: guard(() => {
-      [523, 659, 988].forEach((f, i) => tone({ at: i * 0.07, freq: f, dur: 0.5, gain: 0.05, send: 0.7 }));
+      [0, 0.15].forEach((at) => {
+        hiss({ at, dur: 0.012, gain: 0.2, freq: 1500, q: 1, send: 0.05 });
+        tone({ at, freq: 210, to: 130, dur: 0.06, gain: 0.26, send: 0.08 });
+      });
     }),
+    /** 单子递过来：一声短的提示。 */
     popup: guard(() => {
-      tone({ freq: 880, dur: 0.09, gain: 0.07, type: "triangle" });
-      tone({ at: 0.1, freq: 1109, dur: 0.16, gain: 0.07, type: "triangle" });
+      hiss({ dur: 0.06, gain: 0.12, freq: 4200, to: 2200, q: 0.8, send: 0 });
+      tone({ at: 0.05, freq: 740, dur: 0.07, gain: 0.1, type: "triangle", attack: 0.002, send: 0.05 });
     }),
     curtain: guard(() => {
       hiss({ dur: 0.5, gain: 0.13, freq: 500, to: 2600, q: 0.9, attack: 0.12, send: 0.3 });
@@ -188,18 +200,23 @@ export function createAudio(isOn) {
       tone({ freq: 640, to: 520, dur: 0.05, gain: 0.05, send: 0.1 });
     }),
     relief: guard(() => {
-      hiss({ dur: 0.3, gain: 0.07, freq: 2400, to: 500, q: 0.8, attack: 0.02 });
-      tone({ freq: 440, dur: 0.4, gain: 0.05, send: 0.6 });
-      tone({ at: 0.08, freq: 660, dur: 0.5, gain: 0.05, send: 0.6 });
+      hiss({ dur: 0.22, gain: 0.08, freq: 2200, to: 420, q: 0.8, attack: 0.01, send: 0.05 });
+      tone({ freq: 130, to: 90, dur: 0.12, gain: 0.2, send: 0.05 });
     }),
-    finale: guard((hostWon) => {
-      const chord = hostWon ? [147, 220, 262, 349, 440] : [196, 294, 370, 494, 587];
-      chord.forEach((f, i) => tone({ at: i * 0.09, freq: f, dur: 1.9, gain: 0.07, attack: 0.02, type: "triangle", send: 0.8 }));
-      for (let i = 0; i < 9; i += 1) hiss({ at: 0.5 + i * 0.075, dur: 0.045, gain: 0.05, freq: 2900, q: 2, send: 0.05 });
+    /** 清算：一声闷响，然后针式打印机走纸。 */
+    finale: guard((empty) => {
+      tone({ freq: empty ? 58 : 82, to: 34, dur: 1.3, gain: 0.4, attack: 0.005, send: 0.3 });
+      hiss({ dur: 0.05, gain: 0.3, freq: 700, q: 0.8, send: 0.2 });
+      for (let i = 0; i < 12; i += 1) hiss({ at: 0.45 + i * 0.06, dur: 0.03, gain: 0.07, freq: 2900, q: 2, send: 0 });
     }),
-    /** 绯红侵蚀：持续的低频压迫，一直压到玩家按住为止。 */
-    crimsonOn: guard((ms) => {
-      sfx.crimsonOff();
+    /** 账单跳一秒：一声比一声高的硬滴答。 */
+    poolTick: guard((progress) => {
+      hiss({ dur: 0.008, gain: 0.2, freq: 2600 + progress * 1800, q: 2, send: 0 });
+      tone({ freq: 520 + progress * 420, dur: 0.045, gain: 0.08 + progress * 0.06, type: "square", attack: 0.002, send: 0 });
+    }),
+    /** 滚动征收：低频越压越紧，直到处理掉为止。 */
+    poolOn: guard((ms) => {
+      sfx.poolOff();
       const t = ctx.currentTime;
       const end = t + ms / 1000;
       const g = ctx.createGain();
@@ -224,7 +241,7 @@ export function createAudio(isOn) {
       out(g, 0.3);
       rumble = { g, parts };
     }),
-    crimsonOff() {
+    poolOff() {
       if (!rumble || !ctx) return;
       const { g, parts } = rumble;
       rumble = null;
@@ -242,7 +259,7 @@ export function createAudio(isOn) {
     /** 静音开关切换后调用：立刻掐掉所有正在响的尾音。 */
     sync() {
       if (!ctx) return;
-      if (!isOn()) sfx.crimsonOff();
+      if (!isOn()) sfx.poolOff();
       master.gain.setTargetAtTime(isOn() ? 0.8 : 0, ctx.currentTime, 0.015);
     },
   };

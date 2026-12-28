@@ -1,7 +1,37 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { MENU, RANKS, buildReceipt, formatYuan, makeCharge, rankFor, sumCharges } from "../src/bill.js";
+import { readFileSync, readdirSync } from "node:fs";
+import {
+  BIG_FLIP,
+  CHARGES,
+  QUOTE_KINDS,
+  QUOTE_TIERS,
+  RANKS,
+  SLIP_CAP,
+  STAKES,
+  accountState,
+  answerQuote,
+  buildClearing,
+  confirmLabel,
+  finalLine,
+  flipFee,
+  formatYuan,
+  hang,
+  makeLine,
+  makeQuote,
+  openAccount,
+  pay,
+  poolAmount,
+  poolBurst,
+  poolSettled,
+  priceOf,
+  quoteAmount,
+  rankFor,
+  shouldAsk,
+  signClause,
+  slipRoom,
+  sumLines,
+} from "../src/bill.js";
 import {
   BLACK,
   WHITE,
@@ -11,7 +41,7 @@ import {
   isGameOver,
   legalMoves,
 } from "../src/othello.js";
-import { chooseMove, settleTribute, DIFFICULTIES } from "../src/ai.js";
+import { chooseMove, DIFFICULTIES } from "../src/ai.js";
 import { LINES, HOWTO } from "../src/dialogue.js";
 
 test("opening board is standard and black has four moves", () => {
@@ -52,93 +82,44 @@ test("ai returns a legal opening move", () => {
   assert.equal(legal, true);
 });
 
-test("tribute uses virtual points and proxy bonus only on loss", () => {
-  const win = settleTribute({
-    hostStones: 20,
-    playerStones: 30,
-    pointsPerStone: 30,
-    yields: 2,
-    proxyAccepted: true,
-  });
-  assert.equal(win.base, 0);
-  assert.equal(win.proxyBonus, 0);
+const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+const page = read("index.html");
+const gate = page.match(/<section[^>]*id="gate"[\s\S]*?<\/section>/)?.[0] ?? "";
+const TIERS = Object.keys(STAKES);
 
-  const loss = settleTribute({
-    hostStones: 40,
-    playerStones: 24,
-    pointsPerStone: 30,
-    yields: 1,
-    proxyAccepted: true,
-  });
-  assert.equal(loss.base, 16 * 30);
-  assert.ok(loss.yieldBonus > 0);
-  assert.equal(loss.proxyBonus, Math.round((loss.base + loss.yieldBonus) * 0.5));
-  assert.equal(loss.total, loss.base + loss.yieldBonus + loss.proxyBonus);
-});
+// ---------- 难度 ----------
 
-test("difficulty table matches the requested tiers", () => {
+test("difficulty table keeps the opponent strength of each tier", () => {
+  assert.deepEqual(Object.keys(DIFFICULTIES), TIERS);
   assert.equal(DIFFICULTIES.normal.depth, 3);
   assert.equal(DIFFICULTIES.normal.objectMs, 3000);
-  assert.equal(DIFFICULTIES.normal.pointsPerStone, 30);
-  assert.equal(DIFFICULTIES.hard.depth, 6);
-  assert.equal(DIFFICULTIES.hell.pointsPerStone, 100);
-  assert.equal(DIFFICULTIES.hell.endgameEmpty, 10);
-  assert.equal(DIFFICULTIES.supreme.hideLegal, true);
-  assert.equal(DIFFICULTIES.supreme.temptChance, 0);
-  assert.equal(DIFFICULTIES.supreme.stealChance, 0.1);
-  assert.equal(DIFFICULTIES.hard.honeyOnce, true);
-  assert.equal(DIFFICULTIES.hell.goodMoveEvery, 3);
   assert.equal(DIFFICULTIES.normal.tapTarget, 14);
-  assert.equal(DIFFICULTIES.supreme.tapChance, 0);
+  assert.equal(DIFFICULTIES.hard.depth, 6);
+  assert.equal(DIFFICULTIES.hell.endgameEmpty, 10);
+  assert.equal(DIFFICULTIES.hell.goodMoveEvery, 3);
+  assert.equal(DIFFICULTIES.supreme.hideLegal, true);
 });
 
-test("rewritten lines stay original and avoid payment language", () => {
-  const blob = `${JSON.stringify(LINES)}\n${HOWTO.join("\n")}`;
-  for (const banned of ["ゆず", "柚子", "日元", "人民币", "收款", "转账", "二维码"]) {
-    assert.equal(blob.includes(banned), false, banned);
+test("supreme runs every event, at least as hard as the tier below", () => {
+  const { hell, supreme } = DIFFICULTIES;
+  for (const key of ["popupChance", "curtainChance", "temptChance", "offerChance"]) {
+    assert.ok(supreme[key] > 0, key);
+    assert.ok(supreme[key] >= hell[key], `${key} vs hell`);
   }
-  assert.ok(LINES.greet.every((line) => line.length < 40));
-  const retired = [
-    "看见那个记号了吗？别装没看见♡",
-    "放这儿。乖。",
-    "……这一手，倒是不笨。",
-    "下得很有勇气。勇气翻不了子。",
-    "看着我。现在停下来，还来得及哦～",
-    "你犹豫的时候，颜色已经换完了。",
-    "来了呀～白子给你。今晚的账，绛夜来收♡",
-    "这里♡ 听我的，会轻松一点～",
-    "来啦～白子给你，今晚听绛夜的♡",
-    "想好了就放嘛～绛夜看着你呢♡",
-    "抓住了哦～连点，甩开绛夜♡",
-    "数一数呀～差额，就是今晚的贡♡",
-    "哈？不放这儿？杂鱼，自己扛。",
-  ];
-  for (const line of retired) {
-    assert.equal(blob.includes(line), false, line);
+  for (const key of ["tapEvery", "goodMoveEvery", "poolEvery", "pressEvery"]) {
+    assert.ok(supreme[key] > 0, key);
+    assert.ok(supreme[key] <= hell[key], `${key} vs hell`);
   }
-  for (const [kind, list] of Object.entries(LINES)) {
-    assert.ok(list.length >= 3, kind);
-  }
+  assert.ok(supreme.tapTarget / supreme.tapWindowMs > hell.tapTarget / hell.tapWindowMs);
+  assert.ok(supreme.objectMs < hell.objectMs);
+  assert.ok(STAKES.supreme.rate > STAKES.hell.rate);
 });
 
-const BLACKLIST = [
-  "杂鱼", "求你了嘛", "脑子进水", "尾巴收好", "好孩子",
-  "贡奴", "献一局", "献上", "姓绛", "裁定", "认账",
-  "蜜色", "发甜", "整盘都黄", "黄的退了", "停住蜜色",
-  "白子又翻过来了", "黑的又多一排", "颜色换好了", "手劲还行", "这局白子压过黑子",
-  "虚拟点数", "没有真实收付",
-];
-
-test("retired wording is gone everywhere except the age gate", () => {
-  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-  const page = read("index.html");
-  const gate = page.match(/<section[^>]*id="gate"[\s\S]*?<\/section>/)?.[0];
-  assert.ok(gate?.includes("虚拟点数"));
-  const files = ["src/game.js", "src/dialogue.js", "src/bill.js", "src/ai.js", "src/stage.js", "src/audio.js", "styles.css"];
-  const texts = [["index.html", page.replace(gate, "")], ...files.map((file) => [file, read(file)])];
-  for (const [file, text] of texts) {
-    for (const word of BLACKLIST) assert.equal(text.includes(word), false, `${file}: ${word}`);
+test("the title page shows the real opening balances", () => {
+  for (const { opening, label } of Object.values(STAKES)) {
+    assert.ok(page.includes(`底注 ${label} · 余额 ${formatYuan(opening)}`), label);
   }
+  assert.equal(STAKES.normal.opening, 10000);
 });
 
 test("difficulty blurbs never leak how the opponent works", () => {
@@ -147,33 +128,241 @@ test("difficulty blurbs never leak how the opponent works", () => {
   }
 });
 
-test("charges scale with the stake and always name an item", () => {
-  for (const kind of Object.keys(MENU)) {
-    const cheap = makeCharge(kind, { diffId: "normal", rng: () => 0 });
-    const steep = makeCharge(kind, { diffId: "supreme", rng: () => 0 });
-    assert.ok(cheap.amount > 0 && Number.isInteger(cheap.amount), kind);
-    assert.ok(steep.amount > cheap.amount, kind);
-    assert.ok(cheap.reason && cheap.item, kind);
+// ---------- 亲手确认 ----------
+
+test("fines only hang until the player confirms, then the balance drops", () => {
+  const account = openAccount("normal");
+  const pending = hang([], [makeLine("steal", "normal"), makeLine("refuse", "normal")]);
+  assert.equal(account.balance, 10000);
+  assert.equal(account.confirms, 0);
+
+  const taken = pay(account, pending);
+  assert.equal(taken, sumLines(pending));
+  assert.equal(account.balance, 10000 - 1100);
+  assert.equal(account.paid, 1100);
+  assert.equal(account.confirms, 1);
+  assert.deepEqual(account.entries.map((entry) => entry.reason), ["走神罚金", "顶嘴加收"]);
+
+  assert.equal(pay(account, []), 0);
+  assert.equal(account.confirms, 1);
+});
+
+test("money has one exit in the game, and it sits behind the confirm button", () => {
+  const game = read("src/game.js");
+  assert.equal(game.match(/(?<![\w.])pay\(/g).length, 1);
+  assert.doesNotMatch(game, /\.balance\s*-=|\.paid\s*\+=/);
+  assert.ok(page.includes('id="btn-slip"') && page.includes('id="btn-slip-exit"'));
+});
+
+test("the confirm button humbles itself as the total grows", () => {
+  const account = openAccount("normal");
+  assert.equal(confirmLabel(account, 500), "确认划出 ¥500");
+  pay(account, [makeLine("steal", "normal", { amount: 2500 })]);
+  assert.equal(confirmLabel(account, 800), "乖乖交出 ¥800");
+  pay(account, [makeLine("steal", "normal", { amount: 3500 })]);
+  assert.equal(confirmLabel(account, 1500), "谢谢收下 ¥1,500");
+});
+
+test("slips are paced: a few per game, never back to back for small change", () => {
+  assert.equal(shouldAsk({ hostMoves: 5, lastAsk: 4, confirms: 0, pending: 1 }), false);
+  assert.equal(shouldAsk({ hostMoves: 5, lastAsk: 1, confirms: 0, pending: 1 }), true);
+  assert.equal(shouldAsk({ hostMoves: 5, lastAsk: 4, confirms: 0, pending: 4 }), true);
+  assert.equal(shouldAsk({ hostMoves: 5, lastAsk: 1, confirms: 9, pending: 9 }), false);
+
+  let confirms = 0;
+  let lastAsk = 0;
+  for (let hostMoves = 1; hostMoves <= 30; hostMoves += 1) {
+    if (!shouldAsk({ hostMoves, lastAsk, confirms, pending: 9 })) continue;
+    confirms += 1;
+    lastAsk = hostMoves;
   }
-  assert.equal(formatYuan(1280), "¥1,280");
+  assert.ok(confirms + 1 >= 4 && confirms + 1 <= 8, `${confirms + 1} slips`);
+  assert.equal(slipRoom(99), SLIP_CAP);
 });
 
-test("titles unlock exactly on their thresholds", () => {
+test("the same fine never piles up more than twice", () => {
+  const refuse = makeLine("refuse", "normal");
+  const flip = makeLine("flip", "normal");
+  assert.equal(hang([], [refuse, refuse, refuse, refuse]).length, 2);
+  assert.equal(hang([], [flip, flip, flip]).length, 3);
+});
+
+// ---------- 三档报价 ----------
+
+test("the lowest quote is thrown back until a higher one is picked", () => {
+  assert.deepEqual(QUOTE_TIERS, [300, 800, 2000]);
+  for (const diffId of TIERS) {
+    for (const kind of QUOTE_KINDS) {
+      const quote = makeQuote(kind, diffId);
+      assert.deepEqual(quote.tiers.map((tier) => tier.amount), QUOTE_TIERS.map((n) => n * STAKES[diffId].rate));
+      assert.equal(answerQuote(quote, 0), "rejected");
+      assert.equal(quote.tiers[0].rejected, true);
+      assert.equal(quoteAmount(quote), 0);
+      assert.equal(answerQuote(quote, 0), "ignored");
+      assert.equal(quote.refusals, 1);
+      assert.equal(answerQuote(quote, 1), "accepted");
+      assert.equal(quoteAmount(quote), quote.tiers[1].amount);
+      assert.equal(answerQuote(quote, 2), "accepted");
+      assert.equal(quoteAmount(quote), quote.tiers[2].amount);
+    }
+  }
+  assert.ok(LINES.quoteReject.includes("打发谁呢。重选。"));
+});
+
+// ---------- 余额与透支 ----------
+
+test("the balance warns below 30%, empties at zero and goes negative", () => {
+  const account = openAccount("normal");
+  assert.deepEqual([accountState(account).percent, accountState(account).chill], [100, 0]);
+
+  pay(account, [makeLine("steal", "normal", { amount: 7100 })]);
+  assert.equal(accountState(account).warning, true);
+  assert.equal(accountState(account).chill, 2);
+
+  pay(account, [makeLine("steal", "normal", { amount: 2900 })]);
+  let state = accountState(account);
+  assert.deepEqual([state.percent, state.empty, state.overdrawn, state.warning], [0, true, false, false]);
+
+  pay(account, [makeLine("follow", "normal", { amount: 1250 })]);
+  state = accountState(account);
+  assert.equal(state.overdrawn, true);
+  assert.equal(state.chill, 3);
+  assert.equal(state.drained, 113);
+  assert.equal(formatYuan(account.balance), "-¥1,250");
+});
+
+// ---------- 主动屈服 ----------
+
+test("giving in is a real shortcut: cheaper than failing, and it is counted", () => {
+  for (const diffId of TIERS) {
+    assert.ok(priceOf("tapYield", diffId) < priceOf("tap", diffId));
+    assert.ok(priceOf("pressYield", diffId) < priceOf("press", diffId));
+    assert.ok(poolAmount(diffId, 3) < poolBurst(diffId, 3));
+  }
+  const account = openAccount("normal");
+  pay(account, [makeLine("tapYield", "normal")], { yielded: true });
+  pay(account, [makeLine("steal", "normal")]);
+  assert.equal(account.balance, 10000 - 1200 - 800);
+  assert.equal(account.yields, 1);
+  assert.equal(account.confirms, 2);
+});
+
+test("every pressure event carries both a resist and a surrender button", () => {
+  const pairs = { tap: ["btn-tap", "btn-tap-yield"], pool: ["btn-pool-stop", "btn-pool-yield"], special: ["btn-stop", "btn-special-yield"] };
+  const game = read("src/game.js");
+  for (const [layer, ids] of Object.entries(pairs)) {
+    const from = page.indexOf(`id="${layer}"`);
+    assert.ok(from > 0, layer);
+    const block = page.slice(from, from + 1600);
+    for (const id of ids) {
+      assert.ok(block.includes(`id="${id}"`), id);
+      assert.ok(game.includes(`"${id}"`), `${id} is wired`);
+    }
+  }
+});
+
+test("the collection pool climbs every second and faster over time", () => {
+  for (const diffId of TIERS) {
+    assert.equal(poolSettled(diffId), poolAmount(diffId, 0));
+    const steps = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((s) => poolAmount(diffId, s));
+    for (let i = 1; i < steps.length; i += 1) assert.ok(steps[i] > steps[i - 1], `${diffId} ${i}`);
+    assert.ok(steps[8] - steps[7] > steps[1] - steps[0]);
+  }
+});
+
+// ---------- 不平等条款 ----------
+
+test("the clause doubles the flip fee whether or not she gets a yes", () => {
+  const yes = signClause("normal", true);
+  const no = signClause("normal", false);
+  assert.deepEqual(yes, { times: 2, fine: null });
+  assert.equal(no.times, 2);
+  assert.deepEqual([no.fine.reason, no.fine.amount], ["顶嘴加收", 300]);
+  assert.equal(flipFee("normal", 8, yes.times), flipFee("normal", 8) * 2);
+  assert.equal(flipFee("normal", BIG_FLIP - 1), 0);
+  assert.ok(flipFee("normal", BIG_FLIP) > 0);
+  assert.ok(LINES.clauseNo.some((line) => line.includes("没在问你意见")));
+});
+
+// ---------- 终局与档案 ----------
+
+test("winning is taxed too, and losing costs by the margin", () => {
+  assert.equal(finalLine({ hostStones: 20, playerStones: 44, difficulty: "normal" }).reason, "胜利税");
+  assert.equal(finalLine({ hostStones: 32, playerStones: 32, difficulty: "normal" }).reason, "平局也收");
+  const near = finalLine({ hostStones: 34, playerStones: 30, difficulty: "normal" });
+  const far = finalLine({ hostStones: 54, playerStones: 10, difficulty: "normal" });
+  const proxy = finalLine({ hostStones: 54, playerStones: 10, difficulty: "normal", proxy: true });
+  assert.ok(near.amount > 0 && far.amount > near.amount && proxy.amount > far.amount);
+});
+
+test("the clearing sheet adds up", () => {
+  const account = openAccount("hard");
+  pay(account, [makeLine("entry", "hard")]);
+  pay(account, [makeLine("steal", "hard"), makeLine("steal", "hard")]);
+  pay(account, [makeLine("poolYield", "hard", { amount: 14000 })], { yielded: true });
+  const sheet = buildClearing(account);
+  assert.equal(sheet.opening - sheet.paid, sheet.closing);
+  assert.equal(sheet.rows.reduce((sum, row) => sum + row.amount, 0), sheet.paid);
+  assert.equal(sheet.rows.find((row) => row.reason === "走神罚金").count, 2);
+  assert.deepEqual([sheet.overdrawn, sheet.empty, sheet.yields, sheet.confirms], [true, true, 1, 3]);
+});
+
+test("the file label drops exactly on its thresholds", () => {
+  assert.deepEqual(
+    RANKS.map((rank) => rank.name),
+    ["路人", "备用钱包", "随手提款机", "自动报销器", "无名账单", "编号 #007"],
+  );
   RANKS.forEach((rank, index) => {
-    assert.equal(rankFor(rank.at).rank.name, rank.name);
-    if (index) assert.equal(rankFor(rank.at - 1).rank.name, RANKS[index - 1].name);
+    assert.equal(rankFor(rank.need).rank.name, rank.name);
+    if (index) assert.equal(rankFor(rank.need - 1).rank.name, RANKS[index - 1].name);
   });
-  assert.equal(rankFor(RANKS.at(-1).at * 9).next, null);
+  assert.equal(rankFor(RANKS.at(-1).need * 9).next, null);
 });
 
-test("the receipt adds up", () => {
-  const entries = ["steal", "steal", "follow"].map((kind) => makeCharge(kind, { diffId: "hard", rng: () => 0.4 }));
-  const settlement = settleTribute({ hostStones: 44, playerStones: 20, pointsPerStone: 30, yields: 1, proxyAccepted: true });
-  const receipt = buildReceipt({ settlement, entries, hostStones: 44, playerStones: 20, pointsPerStone: 30 });
-  assert.ok(Number.isInteger(receipt.total) && receipt.due > 0);
-  assert.equal(receipt.addOns, sumCharges(entries));
-  assert.equal(receipt.total, receipt.due + receipt.addOns);
-  assert.equal(receipt.rows.reduce((sum, row) => sum + row.amount, 0), receipt.total);
-  const amount = (label) => receipt.rows.find((row) => row.label === label).amount;
-  assert.equal(amount("代下加成"), amount("棋差买单") / 2);
+test("charges scale with the stake and always carry a reason", () => {
+  for (const [kind, charge] of Object.entries(CHARGES)) {
+    assert.ok(charge.reason, kind);
+    const prices = TIERS.map((diffId) => priceOf(kind, diffId));
+    prices.forEach((price, i) => {
+      assert.ok(Number.isInteger(price) && price > 0, kind);
+      if (i) assert.ok(price > prices[i - 1], kind);
+    });
+  }
+});
+
+// ---------- 台词 ----------
+
+const BLACKLIST = [
+  "谁包的", "谁的？", "骗你的", "就一点", "有点丢人", "谁惯的", "两半都你付", "嗯，有", "嗯，聪明",
+  "包厢", "黑皮诺", "尼格罗尼", "香槟", "爵士乐队", "服务生", "前台", "保安", "桌布", "清洁费", "肩颈按摩",
+  "耳环保养", "珍珠耳钉", "续杯", "理智余额不足", "赠您空气", "抽中了", "老熟客", "尊贵的客人", "不问价的那位",
+  "记得住脸的", "刚进门的", "压惊酒", "赔罪花束",
+  "没脸红", "灯太热", "真疼我", "好凶", "鞋都脱了", "真喜欢我", "比较可爱", "不忍心",
+  "杂鱼", "求你了嘛", "脑子进水", "尾巴收好", "好孩子", "献上", "姓绛", "裁定", "蜜色", "发甜",
+  "整盘都黄", "压住绯红", "绯红侵蚀", "虚拟点数",
+  "脱了一只手套", "她不笑了", "贡奴", "献一局", "没有真实收付",
+];
+
+test("the full blacklist is absent everywhere except the age gate", () => {
+  assert.ok(gate.includes("虚拟点数"));
+  const banned = new RegExp(BLACKLIST.join("|"), "g");
+  const sources = readdirSync(new URL("../src/", import.meta.url)).map((file) => `src/${file}`);
+  const texts = [["index.html", page.replace(gate, "")], ...[...sources, "styles.css"].map((file) => [file, read(file)])];
+  for (const [file, text] of texts) assert.deepEqual(text.match(banned) ?? [], [], file);
+});
+
+test("no real payment wording, links or endpoints", () => {
+  const blob = [page, ...["dialogue", "bill", "game"].map((name) => read(`src/${name}.js`))].join("\n");
+  assert.deepEqual(blob.match(/收款码|二维码|支付宝|微信|日元|人民币|柚子|ゆず|https?:\/\/(?!www\.w3\.org)/g) ?? [], []);
+});
+
+test("her lines stay short and cold", () => {
+  const lines = Object.values(LINES).flat(2).filter((line) => typeof line === "string");
+  const length = (line) => [...line.replace(/\{\w+\}/g, "¥800")].length;
+  const inRange = lines.filter((line) => length(line) >= 6 && length(line) <= 18);
+  assert.ok(lines.length > 100);
+  assert.ok(inRange.length / lines.length >= 0.8, `${inRange.length}/${lines.length}`);
+  assert.deepEqual(lines.filter((line) => length(line) > 26), []);
+  assert.deepEqual([...lines, ...HOWTO].filter((line) => /[♡～~]|[^。]哦|嘛|呀|啦/.test(line)), []);
+  assert.equal(new Set(lines).size, lines.length);
 });
