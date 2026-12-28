@@ -188,6 +188,18 @@ export function createAudio(isOn) {
         tone({ at: 0.72 + i * 0.86, freq: 56, to: 42, dur: 0.14, gain: 0.22, send: 0 });
       }
     }),
+    /** 来电：每秒一次心跳，隔一秒叠一声发闷的铃；越接近零，心跳越重越挤。 */
+    callTick: guard((left) => {
+      const tight = 1 - Math.min(10, left) / 10;
+      const beat = 0.34 + tight * 0.22;
+      tone({ freq: 60, to: 40, dur: 0.17, gain: beat, attack: 0.004, send: 0.04 });
+      tone({ at: 0.24 - tight * 0.08, freq: 53, to: 38, dur: 0.15, gain: beat * 0.7, attack: 0.004, send: 0.04 });
+      if (left <= 3) tone({ at: 0.5, freq: 62, to: 40, dur: 0.16, gain: beat * 0.9, attack: 0.004, send: 0.04 });
+      if (left % 2) return;
+      for (let i = 0; i < 6; i += 1) {
+        tone({ at: i * 0.075, freq: i % 2 ? 392 : 330, dur: 0.07, gain: 0.05 + tight * 0.03, type: "triangle", attack: 0.004, send: 0.35 });
+      }
+    }),
     /** 有话要问你：指节敲两下桌面。 */
     invite: guard(() => {
       [0, 0.15].forEach((at) => {

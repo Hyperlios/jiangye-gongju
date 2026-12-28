@@ -15,10 +15,17 @@ const required = [
   "src/bill.js",
   "src/audio.js",
   "src/stage.js",
+  "src/hooks.js",
   "assets/host-idle.jpg",
   "assets/host-tease.jpg",
   "assets/host-caught.jpg",
   "assets/host-win.jpg",
+  "assets/host-idle-blink.jpg",
+  "assets/host-idle-talk.jpg",
+  "assets/host-tease-blink.jpg",
+  "assets/host-tease-talk.jpg",
+  "assets/host-win-blink.jpg",
+  "assets/host-win-talk.jpg",
   "favicon.svg",
 ];
 

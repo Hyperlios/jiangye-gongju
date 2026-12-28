@@ -1,4 +1,4 @@
-// 只管「怎么演」：打字机、数字滚动、账目条。不碰棋局逻辑。
+// 只管「怎么演」：立绘、打字机、数字滚动、账目条。不碰棋局逻辑。
 import { formatYuan } from "./bill.js";
 
 const calm = () =>
@@ -11,8 +11,253 @@ export function replay(el, name) {
   el.classList.add(name);
 }
 
-/** 逐字显示。先把整句排好版再点亮，换行不会跳。点一下立刻说完。 */
-export function createTypewriter(el, live) {
+/* ---------- 立绘：三层叠图 + 眨眼 + 对口型 + 呼吸 + 视差 ---------- */
+
+const sheet = (name) => ({
+  base: `assets/host-${name}.jpg`,
+  blink: `assets/host-${name}-blink.jpg`,
+  talk: `assets/host-${name}-talk.jpg`,
+});
+
+/** 每个表情一组同尺寸、像素对齐的图。被抓那张只有一张，靠抖动撑住。 */
+export const SPRITES = {
+  idle: sheet("idle"),
+  tease: sheet("tease"),
+  win: sheet("win"),
+  caught: { base: "assets/host-caught.jpg" },
+};
+
+/** 眨眼（毫秒）：隔多久一次、闭上、停住、睁开，以及补眨一下的概率。 */
+export const BLINK = { min: 2600, max: 5400, close: 60, hold: 85, open: 75, twice: 0.2, gap: 120 };
+/** 对口型：说话时每隔这么久在张嘴和闭嘴之间换一次。 */
+export const LIP = { min: 120, max: 170 };
+
+const loaded = new Map();
+
+/** 先用 Image() 把图拉下来并解码好，之后只改透明度，不再换 src。 */
+export function preload(paths) {
+  return Promise.all(
+    paths.map((path) => {
+      if (!loaded.has(path)) {
+        const img = new Image();
+        img.src = path;
+        loaded.set(path, img.decode ? img.decode().catch(() => {}) : Promise.resolve());
+      }
+      return loaded.get(path);
+    }),
+  );
+}
+
+/**
+ * 一张脸的状态机，不碰 DOM。paint 收到 { shut, open }：
+ * 眼睛闭着的时候嘴一定是合上的，两张差分永远不会同时压在脸上。
+ */
+export function createFace({ paint, later = setTimeout, cancel = clearTimeout, rng = Math.random }) {
+  let awake = false;
+  let voiced = false;
+  let shut = false;
+  let open = false;
+  let blinkTimer = 0;
+  let lipTimer = 0;
+  let last = "";
+  const between = ({ min, max }) => min + (max - min) * rng();
+  const draw = () => {
+    const next = { shut, open: open && !shut };
+    const key = `${next.shut}${next.open}`;
+    if (key === last) return;
+    last = key;
+    paint(next);
+  };
+  const blink = (again) => {
+    shut = true;
+    draw();
+    blinkTimer = later(() => {
+      shut = false;
+      draw();
+      const more = again && rng() < BLINK.twice;
+      blinkTimer = later(() => (more ? blink(false) : rest()), BLINK.open + (more ? BLINK.gap : 0));
+    }, BLINK.close + BLINK.hold);
+  };
+  const rest = () => {
+    blinkTimer = later(() => blink(true), between(BLINK));
+  };
+  const flap = () => {
+    open = !open;
+    draw();
+    lipTimer = later(flap, between(LIP));
+  };
+  const face = {
+    get shut() {
+      return shut;
+    },
+    get open() {
+      return open && !shut;
+    },
+    get voiced() {
+      return voiced;
+    },
+    start() {
+      if (awake) return;
+      awake = true;
+      draw();
+      rest();
+    },
+    stop() {
+      face.voice(false);
+      awake = false;
+      cancel(blinkTimer);
+      shut = false;
+      draw();
+    },
+    /** 有声音就开合，停顿和说完立刻合上。 */
+    voice(on) {
+      if (on && !awake) return;
+      if (voiced === on) return;
+      voiced = on;
+      cancel(lipTimer);
+      open = false;
+      if (on) flap();
+      else draw();
+    },
+  };
+  return face;
+}
+
+/**
+ * 在 el 里搭一套立绘：.tilt（视差）> .rig（呼吸）> 每个表情一个 .mood > base / talk / blink 三层。
+ * 三层都是绝对定位同一尺寸，之后只切类名。
+ */
+export function createStage(el, kinds) {
+  const tilt = document.createElement("div");
+  const rig = document.createElement("div");
+  tilt.className = "tilt";
+  rig.className = "rig";
+  for (const kind of kinds) {
+    const mood = document.createElement("div");
+    mood.className = "mood";
+    mood.dataset.kind = kind;
+    for (const layer of ["base", "talk", "blink"]) {
+      const src = SPRITES[kind][layer];
+      if (!src) continue;
+      const img = document.createElement("img");
+      img.className = layer;
+      img.alt = "";
+      img.draggable = false;
+      img.decoding = "sync";
+      img.src = src;
+      mood.append(img);
+    }
+    rig.append(mood);
+  }
+  tilt.append(rig);
+  el.replaceChildren(tilt);
+  const face = createFace({
+    paint({ shut, open }) {
+      rig.classList.toggle("shut", shut);
+      rig.classList.toggle("speak", open);
+    },
+  });
+  const stage = {
+    el,
+    tilt,
+    face,
+    kind: "",
+    set(kind) {
+      const next = kinds.includes(kind) ? kind : kinds[0];
+      if (stage.kind === next) return false;
+      stage.kind = next;
+      for (const mood of rig.children) mood.classList.toggle("on", mood.dataset.kind === next);
+      return true;
+    },
+    voice: (on) => face.voice(on && !calm()),
+    /** 这一屏露出来了才眨眼；开了「减少动态效果」就一直睁着眼、合着嘴。 */
+    start: () => (calm() ? face.stop() : face.start()),
+    stop: () => face.stop(),
+  };
+  stage.set(kinds[0]);
+  return stage;
+}
+
+/** 视差的上限：最多转 3.2 度、挪 8 像素，松手后慢慢回正。 */
+export const TILT = { deg: 3.2, px: 8, ease: 140, gyro: 22 };
+
+const clamp = (value) => Math.max(-1, Math.min(1, value));
+
+/** 指针位置换成 -1…1。画面正中是 0。 */
+export const aimAt = (x, y, width, height) => ({
+  x: clamp((x / width) * 2 - 1),
+  y: clamp((y / height) * 2 - 1),
+});
+
+/** 带阻尼地靠近目标，和帧率无关，不会冲过头。 */
+export const damp = (from, to, dt, ease = TILT.ease) => from + (to - from) * (1 - Math.exp(-dt / ease));
+
+export const tiltTransform = ({ x, y }) =>
+  `perspective(1100px) rotateX(${(-y * TILT.deg).toFixed(3)}deg) rotateY(${(x * TILT.deg).toFixed(3)}deg) ` +
+  `translate3d(${(x * TILT.px).toFixed(2)}px, ${(y * TILT.px).toFixed(2)}px, 0)`;
+
+/** 鼠标、手指、陀螺仪共用一套目标值，只驱动正在露面的那一屏。 */
+export function createTilt(current) {
+  const aim = { x: 0, y: 0 };
+  const now = { x: 0, y: 0 };
+  let frame = 0;
+  let last = 0;
+  let level = null;
+  const paint = () => {
+    const stage = current();
+    if (stage) stage.tilt.style.transform = now.x || now.y ? tiltTransform(now) : "";
+  };
+  const run = (time) => {
+    const dt = Math.min(64, last ? time - last : 16);
+    last = time;
+    now.x = damp(now.x, aim.x, dt);
+    now.y = damp(now.y, aim.y, dt);
+    const still = Math.abs(now.x - aim.x) < 0.002 && Math.abs(now.y - aim.y) < 0.002;
+    if (still) Object.assign(now, aim);
+    paint();
+    frame = still ? 0 : requestAnimationFrame(run);
+  };
+  const go = (x, y) => {
+    if (calm()) {
+      if (now.x || now.y) {
+        Object.assign(now, { x: 0, y: 0 });
+        paint();
+      }
+      return;
+    }
+    aim.x = x;
+    aim.y = y;
+    if (frame) return;
+    last = 0;
+    frame = requestAnimationFrame(run);
+  };
+  const follow = (event) => {
+    const to = aimAt(event.clientX, event.clientY, innerWidth, innerHeight);
+    go(to.x, to.y);
+  };
+  const back = () => go(0, 0);
+  addEventListener("pointerdown", follow, { passive: true });
+  addEventListener("pointermove", follow, { passive: true });
+  addEventListener("pointercancel", back, { passive: true });
+  addEventListener("pointerup", (event) => event.pointerType !== "mouse" && back(), { passive: true });
+  document.documentElement.addEventListener("pointerleave", back);
+  addEventListener("blur", back);
+  // 能直接读到陀螺仪的手机才用；要弹授权框的不弹，手指拖动一样有效。
+  addEventListener("deviceorientation", (event) => {
+    if (event.gamma === null || event.beta === null) return;
+    level ??= { x: event.gamma, y: event.beta };
+    level.x = damp(level.x, event.gamma, 16, 4000);
+    level.y = damp(level.y, event.beta, 16, 4000);
+    go(clamp((event.gamma - level.x) / TILT.gyro), clamp((event.beta - level.y) / TILT.gyro));
+  });
+  return { go, aim, now, paint };
+}
+
+/** 逐字的快慢（毫秒）：平常一个字、逗号、句末。慢到看得清她在动嘴。 */
+export const TYPE = { char: 42, comma: 90, stop: 210 };
+
+/** 逐字显示。先把整句排好版再点亮，换行不会跳。点一下立刻说完。onVoice 告诉立绘此刻有没有声音。 */
+export function createTypewriter(el, live, onVoice = () => {}) {
   let timer = 0;
   let chars = [];
   let at = 0;
@@ -21,15 +266,22 @@ export function createTypewriter(el, live) {
     clearTimeout(timer);
     chars.forEach((span) => span.classList.add("on"));
     at = chars.length;
+    onVoice(false);
   };
 
   const step = () => {
-    if (at >= chars.length) return;
+    if (at >= chars.length) {
+      onVoice(false);
+      return;
+    }
     const span = chars[at];
     span.classList.add("on");
     at += 1;
     const mark = span.textContent;
-    const pause = /[。？！…]/.test(mark) ? 110 : /[，、：]/.test(mark) ? 50 : 18;
+    const stop = /[。？！…]/.test(mark);
+    const comma = /[，、：；\s“”「」]/.test(mark);
+    onVoice(!stop && !comma);
+    const pause = stop ? TYPE.stop : comma ? TYPE.comma : TYPE.char;
     timer = setTimeout(step, pause);
   };
 
@@ -101,6 +353,10 @@ export const FLASHES = {
   warn: { art: "idle", pool: "flashWarn", ms: 860, rank: 3 },
   allin: { art: "win", pool: "flashAllin", ms: 1050, rank: 5, heavy: true },
   empty: { art: "win", pool: "flashEmpty", ms: 1100, rank: 5, heavy: true },
+  /** 没接电话：盖过正在喊的别的话。 */
+  call: { art: "win", pool: "flashCall", ms: 1100, rank: 6, heavy: true },
+  /** 交出退出键：这句长，要让人读完。 */
+  key: { art: "win", pool: "keyLock", ms: 2800, rank: 7, heavy: true },
   /** 锁定的一种：不点就不退。 */
   final: { art: "win", pool: "flashFinal", lock: true, rank: 9, heavy: true },
 };

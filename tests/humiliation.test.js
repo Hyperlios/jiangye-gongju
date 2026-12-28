@@ -207,13 +207,16 @@ test("the lockdown close-up stays until the player answers it", () => {
 });
 
 test("every flash is short, wired to real art and to a pool of short shouts", () => {
-  const required = ["steal", "smear", "reject", "death", "gift", "warn", "empty", "allin", "final"];
+  const required = ["steal", "smear", "reject", "death", "gift", "warn", "empty", "allin", "final", "call", "key"];
+  // 这两句是任务单里钉死的原话，只有一句；退路那句长，得停久一点让人读完。
+  const fixed = { call: "敢不接电话？", key: "连退路都亲手交给我了。从这一步起，你没有反悔的资格。" };
   const game = read("src/game.js");
   for (const name of required) assert.ok(FLASHES[name], name);
   for (const [name, spec] of Object.entries(FLASHES)) {
-    if (!spec.lock) assert.ok(spec.ms >= 750 && spec.ms <= 1100, name);
+    if (!spec.lock) assert.ok(spec.ms >= 750 && spec.ms <= (name === "key" ? 3000 : 1100), name);
     assert.ok(["idle", "tease", "caught", "win"].includes(spec.art), name);
-    assert.ok(LINES[spec.pool]?.length >= 2, name);
+    if (fixed[name]) assert.deepEqual(LINES[spec.pool], [fixed[name]]);
+    else assert.ok(LINES[spec.pool]?.length >= 2, name);
     assert.ok(game.includes(`"${name}"`), `${name} is triggered somewhere`);
   }
   for (const pool of FLASH_POOLS) {

@@ -35,7 +35,7 @@
     </section>
 
     <section id="title" class="screen title" hidden>
-      <div class="title-art" aria-hidden="true"><img src="assets/host-idle.jpg" alt="" /></div>
+      <div class="title-art" id="title-art" aria-hidden="true"></div>
       <div class="title-main">
         <header class="title-top">
           <button id="btn-howto" class="btn quiet" type="button">规矩</button>
@@ -43,7 +43,8 @@
         </header>
         <div class="title-name">
           <h1>绛夜贡局</h1>
-          <p id="title-line">坐。先把余额亮出来，够不够玩一局？</p>
+          <p id="title-line" aria-hidden="true"></p>
+          <p id="title-live" class="sr-only"></p>
         </div>
           <div class="modes" role="group" aria-label="选一种玩法">
             <button class="mode on" data-mode="gomoku" type="button" aria-pressed="true"><b>五子棋</b><i>推荐</i></button>
@@ -84,10 +85,7 @@
 
     <section id="play" class="screen play" hidden>
       <div class="host-zone" id="host-zone">
-        <div class="portrait" id="portrait" role="img" aria-label="绛夜">
-          <img class="face on" src="assets/host-idle.jpg" alt="" />
-          <img class="face" src="assets/host-tease.jpg" alt="" />
-        </div>
+        <div class="portrait" id="portrait" role="img" aria-label="绛夜"></div>
         <button id="speech" class="speech" type="button" aria-label="绛夜说，点按立即显示全部台词">
           <span class="speaker">绛夜</span>
           <span class="line" id="line" aria-hidden="true"></span>
@@ -140,6 +138,17 @@
         </div>
 
         <div class="board-frame" id="board-frame">
+          <div id="call" class="call" role="alertdialog" aria-labelledby="call-text" hidden>
+            <div class="call-bar">
+              <span class="call-face"><img src="assets/host-tease.jpg" alt="" /></span>
+              <p>
+                <strong id="call-text">绛夜 · 语音来电中</strong>
+                <small id="call-note"></small>
+              </p>
+              <b class="call-left num" id="call-left" aria-live="off">10</b>
+              <button id="btn-call-pay" class="btn confirm" type="button">立刻打钱</button>
+            </div>
+          </div>
           <div id="board" class="board" role="grid" aria-label="棋盘"></div>
           <button id="btn-curtain" class="curtain" type="button" hidden><span>掀开</span></button>
           <div class="popup" id="popup" role="alertdialog" aria-labelledby="popup-title" hidden>
@@ -165,7 +174,7 @@
     </section>
 
     <section id="result" class="screen result" hidden>
-      <div class="result-art"><img id="result-portrait" src="assets/host-win.jpg" alt="绛夜" /></div>
+      <div class="result-art" id="result-art" role="img" aria-label="绛夜"></div>
       <div class="result-main">
         <blockquote>
           <strong id="result-title">清算</strong>
@@ -190,7 +199,8 @@
             <div><dt>被榨干比例</dt><dd class="num" id="clear-drained">0%</dd></div>
             <div><dt>亲手确认</dt><dd class="num" id="clear-confirms">0 次</dd></div>
             <div><dt>主动屈服</dt><dd class="num" id="clear-yields">0 次</dd></div>
-              <div class="deaths"><dt>亲手送死</dt><dd class="num" id="clear-deaths">0 次</dd></div>
+            <div class="deaths"><dt>亲手送死</dt><dd class="num" id="clear-deaths">0 次</dd></div>
+            <div><dt>拉黑警告</dt><dd class="num" id="clear-warnings">0 次</dd></div>
           </dl>
           <ul class="clear-rows" id="clear-rows"></ul>
           <footer>
@@ -344,8 +354,30 @@
         </div>
       </div>
 
+      <div id="exit-key" class="layer danger" role="dialog" aria-modal="true" aria-labelledby="key-title" hidden>
+        <div class="ask">
+          <div class="ask-art"><img src="assets/host-tease.jpg" alt="" /></div>
+          <div class="ask-body">
+            <strong id="key-title">斩断退路</strong>
+            <p id="key-text">把退出键交给我保管，敢不敢？</p>
+            <p class="ask-note" id="key-note"></p>
+            <div class="ask-actions">
+              <button id="btn-key-yes" class="btn confirm" type="button">把退出键交给我保管</button>
+              <button id="btn-key-no" class="btn" type="button">我不敢，留着退路</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-escape" class="escape" type="button">紧急离席</button>
+
       <div id="flash" class="flash" aria-live="assertive" hidden>
-        <div class="flash-art"><img id="flash-art" src="assets/host-win.jpg" alt="" /></div>
+        <div class="flash-art">
+          <img data-art="idle" src="assets/host-idle.jpg" alt="" />
+          <img data-art="tease" src="assets/host-tease.jpg" alt="" />
+          <img data-art="caught" src="assets/host-caught.jpg" alt="" />
+          <img data-art="win" src="assets/host-win.jpg" alt="" />
+        </div>
         <p class="flash-line" id="flash-line"></p>
         <button id="btn-flash" class="btn confirm" type="button" hidden>我认，继续看账单</button>
       </div>

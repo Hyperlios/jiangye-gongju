@@ -36,6 +36,9 @@ export const CHARGES = {
   poolYield: { reason: "滚动账单 · 主动结清", base: 50 },
   press: { reason: "没推开", base: 88 },
   pressYield: { reason: "主动别躲", base: 66 },
+  call: { reason: "来电索款", base: 66 },
+  callMiss: { reason: "没接她电话 · 翻倍", base: 132 },
+  coward: { reason: "怂包费", base: 18 },
   death: { reason: "送死认贡", base: 88 },
   gift: { reason: "亲手送她一子", base: 66 },
   allin: { reason: "最后生活费", base: 88 },
@@ -45,8 +48,19 @@ export const CHARGES = {
 };
 
 /** 黑白棋一局的手数是五子棋的三四倍，这几样反复收的罚金打七折，整局才落在同一个数上。 */
-const REPEATED = ["steal", "corner", "follow", "fake"];
+const REPEATED = ["corner", "follow", "fake"];
 export const lengthRate = (kind, mode) => (mode === "othello" && REPEATED.includes(kind) ? 0.7 : 1);
+
+/**
+ * 至高档按模式再调一次单价，别的档不动。五子棋十手左右就完，每一笔往上压；
+ * 黑白棋三十手，笔数是它的三四倍，单价往回收，两边都落在“一局掏空三千、偶尔欠她一截”。
+ */
+const SQUEEZE = { supreme: { gomoku: 1.35, othello: 0.65 } };
+export const squeezeOf = (difficulty, mode = "gomoku") => SQUEEZE[difficulty]?.[mode] || 1;
+
+/** 滚动账单自己有一套数，不走 makeLine：至高档的黑白棋隔一倍的手数才来一次，价钱跟着往回收。 */
+export const poolGap = (every, difficulty, mode) => (squeezeOf(difficulty, mode) < 1 ? every * 2 : every);
+export const poolRate = (difficulty, mode) => Math.min(1, squeezeOf(difficulty, mode));
 
 /** 三档报价。最低那档从来不收，只用来被打回。 */
 export const QUOTE_TIERS = { small: [20, 52, 131], big: [30, 88, 200] };
@@ -107,7 +121,7 @@ export const priceOf = (kind, difficulty, times = 1) =>
 
 export function openAccount(difficulty) {
   const { opening } = STAKES[difficulty] || STAKES.normal;
-  return { opening, balance: opening, paid: 0, confirms: 0, yields: 0, deaths: 0, entries: [] };
+  return { opening, balance: opening, paid: 0, confirms: 0, yields: 0, deaths: 0, warnings: 0, entries: [] };
 }
 
 /** 唯一会动余额的地方。 */
@@ -126,6 +140,12 @@ export function pay(account, lines, { yielded = false } = {}) {
 export function markDeath(account) {
   account.deaths += 1;
   return account.deaths;
+}
+
+/** 敢不接她电话，记一次拉黑警告。 */
+export function markWarning(account) {
+  account.warnings += 1;
+  return account.warnings;
 }
 
 /** 余额头一回掉到这条线以下，她来劝你把饭钱也押上。 */
@@ -185,8 +205,8 @@ export const PLEDGES = {
   unworthy: "我不配赢，谢谢姐姐收下我的钱",
 };
 
-const PLAYED = new Set(["ruin", "forbid", "steal", "follow", "fake", "offer"]);
-const ALWAYS = new Set(["death", "gift", "allin", "winTax", "ruin", "forbid"]);
+const PLAYED = new Set(["ruin", "forbid", "steal", "follow", "fake", "offer", "call", "callMiss"]);
+const ALWAYS = new Set(["death", "gift", "allin", "winTax", "ruin", "forbid", "call", "callMiss"]);
 
 /**
  * 这张单要不要先勾一句。送死、胜利税、报价打回必勾；别的看金额大不大。
@@ -210,18 +230,23 @@ export const canConfirm = (pledge) => !pledge || pledge.checked;
 /** 普通账目至少隔几手才递一张；挤在一起的先挂着，挂账不动余额。 */
 export const SLIP_GAP = 3;
 
-/** 一局中途最多递几张单。加上终局清算，最多七张。 */
+/** 一局中途最多递几张单。加上终局清算，最多七张。至高档另算，见 PACE。 */
 export const SLIP_CAP = 6;
 
+/** 递单的节奏：隔几手、封顶几张、每几手放宽一张。至高档来得最密，一局能把三千掏干。 */
+const PACE = { supreme: { gap: 2, cap: 9, every: 3 } };
+const paceOf = (difficulty) => PACE[difficulty] || { gap: SLIP_GAP, cap: SLIP_CAP, every: 5 };
+
 /** 走到第几手，最多递过几张。交得勤，她就来得少；一直扛着，她就一直来。 */
-export function slipRoom(hostMoves) {
-  return Math.min(SLIP_CAP, 2 + Math.floor(hostMoves / 5));
+export function slipRoom(hostMoves, difficulty) {
+  const { cap, every } = paceOf(difficulty);
+  return Math.min(cap, 2 + Math.floor(hostMoves / every));
 }
 
 /** 挂账要不要现在就递单。额度没到就继续挂着，最后一起清算。 */
-export function shouldAsk({ hostMoves, lastAsk, confirms, pending }) {
-  if (confirms >= slipRoom(hostMoves)) return false;
-  return pending >= 4 || hostMoves - lastAsk >= SLIP_GAP;
+export function shouldAsk({ hostMoves, lastAsk, confirms, pending, difficulty }) {
+  if (confirms >= slipRoom(hostMoves, difficulty)) return false;
+  return pending >= 4 || hostMoves - lastAsk >= paceOf(difficulty).gap;
 }
 
 // ---------- 三档报价 ----------
@@ -324,6 +349,7 @@ export function buildClearing(account) {
     drained: state.drained,
     yields: account.yields,
     deaths: account.deaths,
+    warnings: account.warnings,
     confirms: account.confirms,
     overdrawn: state.overdrawn,
     empty: state.empty,

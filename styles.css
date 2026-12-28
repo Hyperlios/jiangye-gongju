@@ -343,19 +343,92 @@ button:focus-visible {
   mask-image: linear-gradient(90deg, transparent, #000 34%);
 }
 
-.title-art img {
+/* ---------- 立绘 ---------- */
+
+/*
+ * 容器管遮罩和裁切；.tilt 由脚本写视差角度；.rig 管呼吸。
+ * 三层图在同一个 .rig 里，动的永远是整张脸，差分不会和底图错开。
+ * .rig 比容器大一圈，侧过去的时候边不会露出来。
+ */
+.title-art,
+.portrait,
+.result-art {
+  overflow: hidden;
+}
+
+.tilt,
+.mood,
+.mood img {
+  position: absolute;
+  inset: 0;
+}
+
+.tilt {
+  will-change: transform;
+}
+
+.rig {
+  position: absolute;
+  inset: -26px;
+  transform-origin: 50% 100%;
+  animation: breathe 5.8s ease-in-out infinite;
+}
+
+/* 吸气时肩胸微微撑高一点，呼气落回来。脚下不动。 */
+@keyframes breathe {
+  50% {
+    transform: scaleY(1.009) translateY(-0.18%);
+  }
+}
+
+/* 换表情：新的盖在旧的上面淡进来，旧的等它盖满了再撤，中间不会暗一下。 */
+.mood {
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 0s 0.5s;
+}
+
+.mood.on {
+  z-index: 1;
+  opacity: 1;
+  transition: opacity 0.5s ease;
+}
+
+.mood img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: 50% 0;
-  transform-origin: 50% 100%;
-  animation: breathe 6.4s ease-in-out infinite;
+  user-select: none;
+  pointer-events: none;
 }
 
-@keyframes breathe {
-  50% {
-    transform: scale(1.014) translateY(-0.25%);
-  }
+.mood .talk,
+.mood .blink {
+  opacity: 0;
+}
+
+.mood.on .talk,
+.mood.on .blink {
+  will-change: opacity;
+}
+
+.mood .talk {
+  transition: opacity 0.05s linear;
+}
+
+.rig.speak .mood .talk {
+  opacity: 1;
+  transition-duration: 0.07s;
+}
+
+.mood .blink {
+  transition: opacity 0.075s ease-out;
+}
+
+.rig.shut .mood .blink {
+  opacity: 1;
+  transition: opacity 0.06s ease-in;
 }
 
 .title-main {
@@ -529,21 +602,8 @@ button:focus-visible {
   background-color: rgba(255, 190, 110, 0.09);
 }
 
-.face {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.portrait .mood img {
   object-position: 46% 0;
-  opacity: 0;
-  transform-origin: 50% 100%;
-  transition: opacity 0.5s ease;
-  animation: breathe 5.6s ease-in-out infinite;
-}
-
-.face.on {
-  opacity: 1;
 }
 
 .host-zone.shake {
@@ -591,7 +651,8 @@ button:focus-visible {
   text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9);
 }
 
-.line span:not(.on) {
+.line span:not(.on),
+#title-line span:not(.on) {
   opacity: 0;
 }
 
@@ -1250,15 +1311,6 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
   mask-image: linear-gradient(90deg, transparent, #000 30%);
 }
 
-.result-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 0;
-  transform-origin: 50% 100%;
-  animation: breathe 6.4s ease-in-out infinite;
-}
-
 .result-art::after {
   content: "";
   position: absolute;
@@ -1329,7 +1381,8 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
 
 .clearing header p {
   color: var(--ash);
-  font-size: 14px;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 
 .clear-flow {
@@ -1374,7 +1427,7 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
 
 .clear-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 10px;
   margin: 14px 0 6px;
 }
@@ -1454,9 +1507,8 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
   font-size: 14px;
 }
 
-.result.empty .result-art img {
+.result.empty .result-art .rig {
   filter: grayscale(0.55) brightness(0.72);
-  animation: none;
 }
 
 .result-actions {
@@ -2242,6 +2294,15 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
   height: calc(var(--w) * 4 / 3);
   transform: scale(1.25);
   transform-origin: calc(var(--fx) * 100%) calc(var(--fy) * 100%);
+  visibility: hidden;
+}
+
+/* 四张都先摆好，只露对应的那张，出来的第一帧就是整张脸。 */
+.flash[data-art="idle"] img[data-art="idle"],
+.flash[data-art="tease"] img[data-art="tease"],
+.flash[data-art="caught"] img[data-art="caught"],
+.flash[data-art="win"] img[data-art="win"] {
+  visibility: visible;
 }
 
 .flash-art,
@@ -2265,8 +2326,16 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
   color: #fff;
   font: 900 clamp(60px, 11.5vw, 168px) / 1.08 var(--serif);
   text-align: center;
+  white-space: pre-line;
   text-wrap: balance;
   text-shadow: 0 0 6px #5d0016, 0 5px 0 #8d0522, 0 0 60px rgba(255, 20, 60, 0.95);
+}
+
+/* 交出退出键那句很长，字小一号，两行读完 */
+.flash[data-name="key"] .flash-line {
+  padding: 0 6vw;
+  font-size: clamp(30px, 4.6vw, 72px);
+  line-height: 1.3;
 }
 
 .flash > .btn {
@@ -2361,6 +2430,142 @@ body.quake .flash-art {
   78% {
     transform: translate(calc(var(--amp) * -0.3), calc(var(--amp) * 0.2));
   }
+}
+
+/* 十秒来电：底边钉在棋盘上沿，只往上长，不占棋盘的地方 */
+.call-bar {
+  position: absolute;
+  z-index: 4;
+  inset: auto 0 calc(100% + 14px);
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px 9px 10px;
+  background: linear-gradient(100deg, #56071c, #2b0410 70%);
+  border: 1px solid rgba(255, 74, 104, 0.6);
+  border-radius: 16px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
+  animation: ring-in 0.46s var(--out);
+}
+
+.call-face {
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 50%;
+  animation: ringing 1s ease-out infinite;
+}
+
+.call-face img {
+  width: 230%;
+  max-width: none;
+  margin: -30% 0 0 -55%;
+}
+
+.call-bar p {
+  min-width: 0;
+}
+
+.call-bar strong {
+  display: block;
+  color: #fff4e2;
+  font: 700 16px/1.35 var(--sans);
+  text-wrap: balance;
+}
+
+.call-bar small {
+  color: #ff9aa9;
+  font-size: 14px;
+}
+
+.call-left {
+  min-width: 1.2em;
+  color: #ff4a68;
+  font-size: 40px;
+  line-height: 1;
+  text-align: center;
+}
+
+.call.late .call-left {
+  animation: beat 1s ease-out infinite;
+}
+
+.call-bar .btn {
+  min-height: 44px;
+  padding: 0 18px;
+  white-space: nowrap;
+}
+
+.board-zone:has(.call:not([hidden])) :is(.play-top, .scorebar) {
+  visibility: hidden;
+}
+
+@keyframes ring-in {
+  from {
+    transform: translateY(-160px);
+  }
+}
+
+@keyframes ringing {
+  from {
+    box-shadow: 0 0 0 0 rgba(255, 60, 92, 0.75);
+  }
+  to {
+    box-shadow: 0 0 0 14px rgba(255, 60, 92, 0);
+  }
+}
+
+@keyframes beat {
+  0% {
+    transform: scale(1.35);
+  }
+}
+
+/* 退出键被她收走以后 */
+#btn-quit.seized {
+  color: #ff8c9c;
+  background: #4a0716;
+  border: 1px solid #8d1230;
+  border-radius: 10px;
+  cursor: not-allowed;
+}
+
+#btn-quit.refused {
+  animation: refuse 0.32s linear;
+}
+
+@keyframes refuse {
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+/* 真出口：压在所有弹层上面，字很淡，但一直点得到 */
+.escape {
+  position: fixed;
+  right: max(4px, env(safe-area-inset-right));
+  bottom: max(0px, env(safe-area-inset-bottom));
+  z-index: 95;
+  display: none;
+  min-height: 44px;
+  padding: 18px 10px 6px;
+  color: rgba(246, 232, 211, 0.62);
+  font: 400 12px/1.4 var(--sans);
+  background: none;
+  border: 0;
+  text-shadow: 0 1px 4px #000;
+}
+
+body:has(#play:not([hidden])) .escape {
+  display: block;
+}
+
+.escape:is(:hover, :focus-visible) {
+  color: #fff;
 }
 
 @media (max-width: 1240px), (orientation: portrait) {
@@ -2533,7 +2738,7 @@ body.quake .flash-art {
     background: linear-gradient(180deg, rgba(11, 4, 6, 0.1) 30%, rgba(11, 4, 6, 0.8) 78%, #16060b);
   }
 
-  .face {
+  .portrait .mood img {
     object-position: 50% 9%;
   }
 
@@ -2593,9 +2798,37 @@ body.quake .flash-art {
   }
 
   .board-zone {
-    --board: min(100%, calc(100vh - 402px), 640px);
+    --board: min(100%, calc(100vh - 424px), 640px);
     gap: 7px;
-    padding: 2px 12px max(12px, env(safe-area-inset-bottom));
+    padding: 2px 12px calc(34px + env(safe-area-inset-bottom));
+  }
+
+  .escape {
+    min-height: 34px;
+    padding: 9px 12px 7px;
+  }
+
+  /* 手机上来电分两行排，贴着棋盘上沿往上长，不压第一行格子 */
+  .call-bar {
+    bottom: calc(100% + 5px);
+    gap: 4px 12px;
+    padding: 8px 10px;
+  }
+
+  .call-bar p {
+    display: contents;
+  }
+
+  .call-bar strong {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .call-face {
+    width: 40px;
+    height: 40px;
   }
 
   .play-top .btn {
@@ -2702,7 +2935,6 @@ body.quake .flash-art {
 
   .clearing header p {
     font-size: 13px;
-    white-space: nowrap;
   }
 
   .result-actions {
@@ -2790,7 +3022,7 @@ body.quake .flash-art {
   }
 
   .clear-stats {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .flash {
