@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#0d0508" />
     <meta name="description" content="绛夜贡局：五子棋和黑白棋两种玩法，一张要你亲手确认的账单。她执黑，你执白。" />
     <title>绛夜贡局</title>
@@ -152,12 +152,12 @@
           <div id="board" class="board" role="grid" aria-label="棋盘"></div>
           <button id="btn-curtain" class="curtain" type="button" hidden><span>掀开</span></button>
           <div class="popup" id="popup" role="alertdialog" aria-labelledby="popup-title" hidden>
-            <small id="popup-kicker">代付请求</small>
-            <strong id="popup-title">绛夜的购物车</strong>
+            <small id="popup-kicker">报销单</small>
+            <strong id="popup-title">今晚日料账单报销</strong>
             <p id="popup-text"></p>
             <div class="popup-actions">
               <button id="btn-popup-pay" class="btn yield" type="button">代付 ¥66</button>
-              <button id="btn-popup-close" class="btn" type="button">关掉</button>
+              <button id="btn-popup-close" class="btn" type="button">拒付</button>
             </div>
           </div>
           <div class="fuse" id="timer" hidden><i id="timer-fill"></i></div>
@@ -224,6 +224,7 @@
         <div class="slip-total"><span>应付</span><b class="num" id="slip-total">¥0</b></div>
         <p class="slip-after"><span id="slip-after-label">划出后余额</span><b class="num" id="slip-after">¥0</b></p>
         <label class="pledge" id="slip-pledge" hidden><input type="checkbox" id="slip-check" /><i aria-hidden="true"></i><span id="slip-pledge-text"></span></label>
+        <label class="typed" id="slip-typed" hidden><span>照着打一遍：<b id="slip-typed-text"></b></span><input id="slip-type" type="text" maxlength="12" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
           <button id="btn-slip" class="btn confirm" type="button">确认划出 ¥0</button>
       </div>
     </div>
@@ -235,6 +236,7 @@
         <p class="slip-line" id="quote-line" aria-live="polite"></p>
         <div class="tiers" id="quote-tiers" role="group" aria-label="选一档报价"></div>
         <label class="pledge" id="quote-pledge" hidden><input type="checkbox" id="quote-check" /><i aria-hidden="true"></i><span id="quote-pledge-text"></span></label>
+        <label class="typed" id="quote-typed" hidden><span>照着打一遍：<b id="quote-typed-text"></b></span><input id="quote-type" type="text" maxlength="12" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
         <button id="btn-quote" class="btn confirm" type="button" disabled>先选一档</button>
       </div>
     </div>
@@ -281,7 +283,6 @@
 
     <div id="clause" class="layer" role="dialog" aria-modal="true" aria-labelledby="clause-title" hidden>
       <div class="ask">
-        <div class="ask-art"><img src="assets/host-win.jpg" alt="" /></div>
         <div class="ask-body">
           <strong id="clause-title">补充条款</strong>
           <p id="clause-text"></p>
@@ -296,7 +297,6 @@
 
     <div id="redirect" class="layer" role="dialog" aria-modal="true" aria-labelledby="redirect-title" hidden>
       <div class="ask">
-        <div class="ask-art"><img src="assets/host-tease.jpg" alt="" /></div>
         <div class="ask-body">
           <strong id="redirect-title">她不要你选的那格</strong>
           <p id="redirect-text"></p>
@@ -311,7 +311,6 @@
 
     <div id="offer" class="layer" role="dialog" aria-modal="true" aria-labelledby="offer-title" hidden>
       <div class="ask">
-        <div class="ask-art"><img src="assets/host-idle.jpg" alt="" /></div>
         <div class="ask-body">
           <strong id="offer-title">这一手由她来下</strong>
           <p id="offer-text"></p>
@@ -326,14 +325,13 @@
 
     <div id="first" class="layer" role="dialog" aria-modal="true" aria-labelledby="first-title" hidden>
         <div class="ask">
-          <div class="ask-art"><img src="assets/host-tease.jpg" alt="" /></div>
           <div class="ask-body">
-            <strong id="first-title">谁先手</strong>
+            <strong id="first-title">开局入场</strong>
             <p id="first-text">五子棋，先手占尽便宜。这个便宜，是我的。</p>
-            <p class="ask-note">她先手，第一颗就占正中。想抢，就得花钱。</p>
+            <p class="ask-note">她先手，第一颗就占正中。两种都含入场税，点了直接开下。</p>
             <div class="ask-actions">
-              <button id="btn-first-buy" class="btn confirm" type="button">花钱买先手 · 亲手确认 ¥52</button>
-              <button id="btn-first-yield" class="btn" type="button">认命后手 · 免费</button>
+              <button id="btn-first-buy" class="btn confirm" type="button">抢先手 · 合并支付 ¥78 开局</button>
+              <button id="btn-first-yield" class="btn" type="button">认命后手 · 交入场税 ¥28 开局</button>
             </div>
           </div>
         </div>
@@ -341,7 +339,6 @@
 
       <div id="allin" class="layer danger" role="dialog" aria-modal="true" aria-labelledby="allin-title" hidden>
         <div class="ask">
-          <div class="ask-art"><img src="assets/host-win.jpg" alt="" /></div>
           <div class="ask-body">
             <strong id="allin-title">最后一点生活费</strong>
             <p id="allin-text">就剩这点了？那就全押上。</p>
@@ -356,17 +353,20 @@
 
       <div id="exit-key" class="layer danger" role="dialog" aria-modal="true" aria-labelledby="key-title" hidden>
         <div class="ask">
-          <div class="ask-art"><img src="assets/host-tease.jpg" alt="" /></div>
           <div class="ask-body">
             <strong id="key-title">斩断退路</strong>
-            <p id="key-text">把退出键交给我保管，敢不敢？</p>
-            <p class="ask-note" id="key-note"></p>
+            <p id="key-text">退出键给我拿着，敢不敢？</p>
             <div class="ask-actions">
-              <button id="btn-key-yes" class="btn confirm" type="button">把退出键交给我保管</button>
+              <button id="btn-key-yes" class="btn confirm" type="button">亲手把退出键交给她</button>
               <button id="btn-key-no" class="btn" type="button">我不敢，留着退路</button>
             </div>
           </div>
         </div>
+      </div>
+
+      <div id="bank-push" class="bank-push" role="status" aria-live="polite" hidden>
+        <i aria-hidden="true">行</i>
+        <p><small>动账提醒 · 刚刚</small><span id="bank-push-text"></span></p>
       </div>
 
       <button id="btn-escape" class="escape" type="button">紧急离席</button>
@@ -375,7 +375,6 @@
         <div class="flash-art">
           <img data-art="idle" src="assets/host-idle.jpg" alt="" />
           <img data-art="tease" src="assets/host-tease.jpg" alt="" />
-          <img data-art="caught" src="assets/host-caught.jpg" alt="" />
           <img data-art="win" src="assets/host-win.jpg" alt="" />
         </div>
         <p class="flash-line" id="flash-line"></p>

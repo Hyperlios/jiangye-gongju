@@ -381,17 +381,28 @@ button:focus-visible {
   }
 }
 
-/* 换表情：新的盖在旧的上面淡进来，旧的等它盖满了再撤，中间不会暗一下。 */
+/* 换姿势不淡入淡出：两张姿势对不上，叠着就是两张脸。暗下去的一瞬间硬切，同一时刻只有一张可见。 */
 .mood {
-  z-index: 0;
-  opacity: 0;
-  transition: opacity 0s 0.5s;
+  visibility: hidden;
 }
 
 .mood.on {
-  z-index: 1;
+  visibility: visible;
+}
+
+.cut {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(90% 70% at 50% 34%, #4a0515, #120207 78%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.05s linear;
+}
+
+.dim > .cut {
   opacity: 1;
-  transition: opacity 0.5s ease;
+  transition-duration: 0.04s;
 }
 
 .mood img {
@@ -582,7 +593,6 @@ button:focus-visible {
 @keyframes push {
   0% {
     transform: scale(1.075);
-    filter: brightness(1.42) saturate(1.15);
   }
 }
 
@@ -599,7 +609,16 @@ button:focus-visible {
 }
 
 .portrait[data-mood="caught"]::after {
-  background-color: rgba(255, 190, 110, 0.09);
+  background-color: rgba(120, 0, 26, 0.3);
+}
+
+/* 弹窗一起来，她就退进暗处，画面里只剩单子是亮的。 */
+.portrait .tilt {
+  transition: filter 0.28s ease;
+}
+
+body:has(:is(.layer, .popup, .pool):not([hidden])) .portrait .tilt {
+  filter: brightness(0.42) saturate(0.85);
 }
 
 .portrait .mood img {
@@ -1710,8 +1729,7 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
 
 .ask {
   display: grid;
-  grid-template-columns: 250px 1fr;
-  width: min(720px, 100%);
+  width: min(520px, 100%);
   background: linear-gradient(120deg, #2b0c15, #14060a);
   box-shadow: 0 0 0 1px var(--hair), 0 50px 100px #000;
   animation: rise-in 0.45s var(--out);
@@ -1722,21 +1740,6 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
     opacity: 0;
     transform: translateY(36px);
   }
-}
-
-.ask-art {
-  position: relative;
-  min-height: 320px;
-  overflow: hidden;
-}
-
-.ask-art img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 42% 0;
 }
 
 .ask-body {
@@ -2248,13 +2251,56 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
   animation: none;
 }
 
-.pledge + .btn.confirm:not(:disabled) {
+:is(.pledge, .typed):not([hidden]) ~ .btn.confirm:not(:disabled) {
   background: linear-gradient(180deg, #e01a43, #7a0820);
   box-shadow: inset 0 0 0 1px var(--molten), 0 0 40px -4px rgba(255, 40, 80, 0.85);
 }
 
 .slip .pledge {
   margin-bottom: 14px;
+}
+
+/* 照着打：只有一条底线、一句目标字，打对了整条变亮 */
+.typed {
+  display: block;
+  margin: 14px 0;
+  color: #d3b8aa;
+  font-size: 15px;
+}
+
+.typed b {
+  color: var(--molten);
+  font: 900 24px/1.4 var(--serif);
+  letter-spacing: 0.08em;
+}
+
+.typed input {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 6px;
+  padding: 0 4px;
+  color: var(--cream);
+  font: 700 22px/1.4 var(--serif);
+  letter-spacing: 0.08em;
+  background: rgba(8, 2, 4, 0.5);
+  border: 0;
+  border-bottom: 2px solid rgba(216, 162, 74, 0.5);
+  border-radius: 0;
+  outline: 0;
+  caret-color: var(--molten);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.typed input:focus {
+  border-bottom-color: var(--molten);
+  box-shadow: 0 12px 24px -16px rgba(216, 162, 74, 0.7);
+}
+
+.typed input.ok {
+  color: var(--molten);
+  border-bottom-color: #e0304f;
 }
 
 /* ---------- 突脸 ---------- */
@@ -2268,6 +2314,9 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
   --fx: 0.49;
   --fy: 0.2;
   --w: max(90vw, 116vh);
+  --py: 36vh;
+  --zoom: 1.25;
+  --lean: 0deg;
   position: fixed;
   inset: 0;
   z-index: 90;
@@ -2285,22 +2334,85 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
   --fy: 0.23;
 }
 
+/* 焦段。眼神：贴到只剩一双眼睛。 */
+.flash[data-shot="eyes"] {
+  --fy: 0.19;
+  --w: max(170vw, 215vh);
+  --py: 34vh;
+}
+
+.flash[data-shot="eyes"][data-art="idle"] {
+  --fx: 0.44;
+  --fy: 0.21;
+}
+
+.flash[data-shot="eyes"][data-art="tease"] {
+  --fx: 0.43;
+  --fy: 0.23;
+}
+
+/* 指人：从指尖往外推，手比脸先到。 */
+.flash[data-shot="point"] {
+  --fx: 0.38;
+  --fy: 0.4;
+  --w: max(108vw, 104vh);
+  --py: 40vh;
+  --zoom: 1.32;
+  --lean: -5deg;
+}
+
+/* 宽屏上图放得更大，锚点往下挪，不然眼睛会被切到画面外。 */
+@media (min-aspect-ratio: 1/1) {
+  .flash[data-shot="point"] {
+    --fx: 0.46;
+    --w: 112vw;
+    --py: 66vh;
+    --zoom: 1.1;
+  }
+}
+
+/* 冷笑：嘴角和手里那颗黑子，歪着压过来。 */
+.flash[data-shot="smirk"] {
+  --fx: 0.4;
+  --fy: 0.24;
+  --w: max(150vw, 150vh);
+  --py: 38vh;
+  --lean: 5deg;
+}
+
+/* 俯视：脸抬到画面最上面，下巴对着人。 */
+.flash[data-shot="above"] {
+  --fy: 0.21;
+  --w: max(100vw, 100vh);
+  --py: 22vh;
+  --zoom: 1.12;
+  --lean: 3deg;
+}
+
+/* 终局：整个人坐在那儿，慢慢压近。 */
+.flash[data-shot="throne"] {
+  --fx: 0.5;
+  --fy: 0.24;
+  --w: max(100vw, 82vh);
+  --py: 30vh;
+  --zoom: 1.06;
+}
+
 .flash-art img {
   position: absolute;
-  top: calc(36vh - var(--fy) * var(--w) * 4 / 3);
+  top: calc(var(--py) - var(--fy) * var(--w) * 4 / 3);
   left: calc(50vw - var(--fx) * var(--w));
   width: var(--w);
   max-width: none;
   height: calc(var(--w) * 4 / 3);
-  transform: scale(1.25);
+  transform: scale(var(--zoom)) rotate(var(--lean));
   transform-origin: calc(var(--fx) * 100%) calc(var(--fy) * 100%);
   visibility: hidden;
 }
 
-/* 四张都先摆好，只露对应的那张，出来的第一帧就是整张脸。 */
+/* 三张都先摆好，只露对应的那张，出来的第一帧就是整张脸。 */
 .flash[data-art="idle"] img[data-art="idle"],
 .flash[data-art="tease"] img[data-art="tease"],
-.flash[data-art="caught"] img[data-art="caught"],
 .flash[data-art="win"] img[data-art="win"] {
   visibility: visible;
 }
@@ -2368,20 +2480,20 @@ body:has(:is(#tap, #pool):not([hidden])) :is(.play-top, .scorebar) {
 
 @keyframes lunge {
   0% {
-    transform: scale(1.02);
+    transform: scale(calc(var(--zoom) * 0.8)) rotate(0deg);
     filter: brightness(2.1) saturate(0.4);
   }
   55% {
-    transform: scale(1.4);
+    transform: scale(calc(var(--zoom) * 1.12)) rotate(var(--lean));
   }
 }
 
 @keyframes loom {
   0% {
-    transform: scale(1.25);
+    transform: scale(var(--zoom)) rotate(var(--lean));
   }
   100% {
-    transform: scale(1.36);
+    transform: scale(calc(var(--zoom) * 1.14)) rotate(var(--lean));
   }
 }
 
@@ -2544,20 +2656,20 @@ body.quake .flash-art {
   }
 }
 
-/* 真出口：压在所有弹层上面，字很淡，但一直点得到 */
+/* 真出口：固定在顶上，压在所有弹层上面。任何单子的按钮都在它下面，手不会碰错 */
 .escape {
   position: fixed;
+  top: max(0px, env(safe-area-inset-top));
   right: max(4px, env(safe-area-inset-right));
-  bottom: max(0px, env(safe-area-inset-bottom));
   z-index: 95;
   display: none;
   min-height: 44px;
-  padding: 18px 10px 6px;
-  color: rgba(246, 232, 211, 0.62);
-  font: 400 12px/1.4 var(--sans);
+  padding: 0 14px;
+  color: rgba(246, 232, 211, 0.78);
+  font: 400 13px/1.4 var(--sans);
   background: none;
   border: 0;
-  text-shadow: 0 1px 4px #000;
+  text-shadow: 0 1px 4px #000, 0 0 10px #000;
 }
 
 body:has(#play:not([hidden])) .escape {
@@ -2566,6 +2678,72 @@ body:has(#play:not([hidden])) .escape {
 
 .escape:is(:hover, :focus-visible) {
   color: #fff;
+}
+
+/* 动账推送：只在手机上出现，在顶栏下展开，自己收走，不挡手 */
+.bank-push {
+  position: fixed;
+  inset: calc(max(0px, env(safe-area-inset-top)) + 48px) 8px auto;
+  z-index: 90;
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 11px;
+  align-items: center;
+  padding: 10px 14px 11px 11px;
+  background: linear-gradient(100deg, #2c0a13, #0d0406 70%);
+  box-shadow: inset 0 0 0 1px rgba(216, 162, 74, 0.55), inset 3px 0 0 #e0304f, 0 16px 40px #000;
+  pointer-events: none;
+}
+
+.bank-push[hidden] {
+  display: none;
+}
+
+.bank-push.in {
+  animation: push-in 2.4s var(--out) both;
+}
+
+/* 在原地自上而下展开，不从右上角的离席键上扫过去 */
+@keyframes push-in {
+  0%,
+  100% {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+  }
+  12%,
+  88% {
+    opacity: 1;
+    clip-path: inset(0 -8px -56px -8px);
+  }
+}
+
+.bank-push i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: #1a0508;
+  font: 900 18px/1 var(--serif);
+  background: var(--molten);
+}
+
+.bank-push small {
+  display: block;
+  color: #c9a58f;
+  font-size: 12px;
+}
+
+.bank-push span {
+  color: var(--cream);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+@media (min-width: 769px) {
+  .bank-push {
+    display: none;
+  }
 }
 
 @media (max-width: 1240px), (orientation: portrait) {
@@ -2761,7 +2939,8 @@ body:has(#play:not([hidden])) .escape {
 
   .tab {
     margin: 0;
-    padding: max(8px, env(safe-area-inset-top)) 12px 9px;
+    /* 顶上留一条给紧急离席，账户从它下面开始 */
+    padding: calc(max(0px, env(safe-area-inset-top)) + 40px) 12px 7px;
   }
 
   .acct-title {
@@ -2799,14 +2978,9 @@ body:has(#play:not([hidden])) .escape {
   }
 
   .board-zone {
-    --board: min(100%, calc(100vh - 424px), 640px);
+    --board: min(100%, calc(100vh - 430px), 640px);
     gap: 7px;
-    padding: 2px 12px calc(34px + env(safe-area-inset-bottom));
-  }
-
-  .escape {
-    min-height: 34px;
-    padding: 9px 12px 7px;
+    padding: 2px 12px calc(12px + env(safe-area-inset-bottom));
   }
 
   /* 手机上来电分两行排，贴着棋盘上沿往上长，不压第一行格子 */
@@ -2863,13 +3037,13 @@ body:has(#play:not([hidden])) .escape {
   }
 
   .controls {
-    grid-template-columns: 1.3fr 1.2fr 1.2fr 0.75fr 0.75fr;
-    gap: 7px;
-    margin-top: 6px;
+    grid-template-columns: 1.25fr 1.15fr 1.15fr 0.85fr 0.85fr;
+    gap: 8px;
+    margin-top: 8px;
   }
 
   .controls .btn {
-    min-height: 50px;
+    min-height: 54px;
     padding: 0 4px;
     font-size: 15px;
     letter-spacing: 0;
@@ -2966,17 +3140,20 @@ body:has(#play:not([hidden])) .escape {
       radial-gradient(90% 44% at 47% 32%, transparent 34%, rgba(20, 1, 7, 0.86));
   }
 
+  /* 按钮不折行，不收住就会把整张卡撑出屏幕 */
   .ask {
-    grid-template-columns: 1fr;
+    width: 100%;
+    min-width: 0;
     max-width: 440px;
   }
 
-  .ask-art {
-    min-height: 170px;
+  #exit-key .ask-actions {
+    flex-direction: column;
   }
 
-  .ask-art img {
-    object-position: 50% 7%;
+  #exit-key .ask-actions .btn {
+    flex: none;
+    width: 100%;
   }
 
   .ask-body {
@@ -3011,15 +3188,15 @@ body:has(#play:not([hidden])) .escape {
   }
 
   .play[data-mode="gomoku"] .board-zone {
-    padding-inline: 6px;
+    padding-inline: 2px;
   }
 
   .play[data-mode="gomoku"] .board-frame {
-    padding: 5px;
+    padding: 2px;
   }
 
-  .play[data-mode="gomoku"] :is(.play-top, .scorebar) {
-    padding-inline: 6px;
+  .play[data-mode="gomoku"] :is(.play-top, .scorebar, .controls) {
+    padding-inline: 10px;
   }
 
   .clear-stats {
@@ -3034,10 +3211,6 @@ body:has(#play:not([hidden])) .escape {
     font-size: clamp(56px, 17vw, 120px);
   }
 
-  #first .ask-art,
-  #allin .ask-art {
-    min-height: 210px;
-  }
 }
 
 @keyframes lean-in-tall {
@@ -3101,9 +3274,6 @@ body:has(#play:not([hidden])) .escape {
     font-size: 23px;
   }
 
-  .ask-art {
-    min-height: 220px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

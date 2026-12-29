@@ -134,6 +134,11 @@ export function createAudio(isOn) {
       hiss({ at: 0.018, dur: 0.045, gain: 0.55, freq: 1700, q: 2.4, send: 0.35 });
       tone({ at: 0.018, freq: 1480, to: 900, dur: 0.05, gain: 0.12, send: 0.2 });
     }),
+    /** 手机顶上那条动账提醒：叮、咚。 */
+    push: guard(() => {
+      tone({ freq: 1568, dur: 0.22, gain: 0.09, send: 0.3 });
+      tone({ at: 0.13, freq: 1175, dur: 0.4, gain: 0.1, send: 0.4 });
+    }),
     miss: guard(() => {
       tone({ freq: 233, to: 175, dur: 0.24, gain: 0.12, type: "triangle" });
       tone({ at: 0.13, freq: 185, to: 123, dur: 0.36, gain: 0.13, type: "triangle", send: 0.5 });

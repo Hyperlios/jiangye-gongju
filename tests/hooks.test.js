@@ -198,7 +198,7 @@ test("再来的人：坐下来过一次，标题页就戳穿", () => {
   assert.equal(isReturning(null), false);
   assert.equal(isReturning("1"), true);
   assert.deepEqual(LINES.returning, [
-    "上次不是发誓不玩了吗？怎么手又自己点回来了？输给我一次，你就再也回不到正常生活了。",
+    "戒贡又失败了？手比脑子诚实，坐下吧。",
   ]);
   assert.match(game, /isReturning\(store\.visits\) \? LINES\.returning\[0\]/);
   assert.match(game, /jy-visits/);
@@ -222,9 +222,9 @@ test("交出去以后离开键只换来嘲讽，局终自动还回来", () => {
   assert.equal(quitAction({ state: "kept", over: false }), "leave");
   assert.equal(quitAction({ state: "given", over: false }), "sneer");
   assert.equal(quitAction({ state: "given", over: true }), "leave");
-  assert.deepEqual(LINES.keyAsk, ["再往前一步就彻底收不住了。把退出键交给我保管，敢不敢？"]);
-  assert.deepEqual(LINES.keyLock, ["连退路都亲手交给我了。从这一步起，你没有反悔的资格。"]);
-  assert.deepEqual(LINES.keySneer, ["退路你自己交的，想跑？晚了。"]);
+  assert.deepEqual(LINES.keyAsk, ["再往后你可收不住了。退出键给我拿着，敢不敢？"]);
+  assert.deepEqual(LINES.keyLock, ["退路都舍得给我？行，现在想走也晚了。"]);
+  assert.deepEqual(LINES.keySneer, ["退出键在我手里，你点它干什么？"]);
   assert.match(game, /已没收/);
 });
 
@@ -300,7 +300,7 @@ test("三段话跟着余额换：七成以上、两成到七成、两成以下�
   ]);
   assert.ok(LINES.slopeEarly.includes("点进来之前还骗自己“只是随便下一盘”吧？"));
   assert.ok(LINES.slopeMid.includes("已经停不下来了吧？继续往下踩，别装模作样了。"));
-  assert.ok(LINES.slopeLate.includes("嘴上喊着要完了、生活费没了，手指却点得比谁都快。这就是你要的破灭感吧？"));
+  assert.ok(LINES.slopeLate.includes("嘴上说没钱了，手点得比谁都快。爽够了没有？"));
 });
 
 /* ---------- 至高档一局扣多少 ---------- */

@@ -24,11 +24,12 @@ export const CHARGES = {
   follow: { reason: "明知是坑还落子", base: 52 },
   refuse: { reason: "顶嘴加收", base: 18 },
   flip: { reason: "翻子费", base: FLIP_FEE * BIG_FLIP },
+  dodge: { reason: "拒付报销违约金", base: 52 },
   chain: { reason: "连子抽水", base: 28 },
   ruin: { reason: "差点赢她", base: 66 },
   forbid: { reason: "违规双三", base: 66 },
   offer: { reason: "她替你动手", base: 38 },
-  cart: { reason: "替她清空购物车（没你的份）", base: 66 },
+  cart: { reason: "她的账单报销", base: 88 },
   time: { reason: "占用她的时间", base: 38 },
   tap: { reason: "没挣开", base: 88 },
   tapYield: { reason: "主动松手", base: 66 },
@@ -46,6 +47,67 @@ export const CHARGES = {
   lossTax: { reason: "败局清算", base: 88 },
   drawTax: { reason: "平局也收", base: 99 },
 };
+
+/** 她随手甩过来的报销单：吃穿住行都记你账上。×1 档按原价收，别的档按倍率放大。 */
+export const REIMBURSE = [
+  { reason: "今晚日料账单报销", base: 188 },
+  { reason: "刚做完的美甲报销", base: 128 },
+  { reason: "下午茶拿铁加甜品", base: 52 },
+  { reason: "专车打车回家", base: 66 },
+  { reason: "逛街顺手看中的口红", base: 218 },
+  { reason: "护肤品补单尾款", base: 168 },
+  { reason: "外卖宵夜顺手记你账上", base: 48 },
+  { reason: "快递到付代签", base: 88 },
+];
+
+/** 单张报销单的封顶，免得最高档一张就把人掏空。 */
+const REIMBURSE_CAP = 999;
+
+export function reimburseLine(item, difficulty, times = 1) {
+  const rate = rateOf(difficulty) * times;
+  const amount = Math.min(REIMBURSE_CAP, rate === 1 ? item.base : nice(item.base * rate));
+  return { kind: "cart", reason: item.reason, amount };
+}
+
+/** 拒付之后，下一张涨三到五成。 */
+export const refuseMarkup = (rng = Math.random) => 1.3 + rng() * 0.2;
+
+/**
+ * 拒付一定要付出代价：棋盘上有子就抹掉最要紧的那颗，没子可抹就当场挂一笔违约金。
+ * 两样都逃不掉涨价。
+ */
+export const refusePenalty = ({ stones, rng = Math.random }) => (stones >= 2 && rng() < 0.65 ? "stone" : "fee");
+
+/** 开局卡：认命后手只交入场税；抢先手连税一起付，合并价比分开交便宜两块。 */
+export const OPENING_FIRST = 78;
+
+export function openingLines(buyFirst, difficulty, times = 1) {
+  const entry = makeLine("entry", difficulty, { times });
+  if (!buyFirst) return [entry];
+  const total = nice(OPENING_FIRST * rateOf(difficulty) * times);
+  return [entry, makeLine("first", difficulty, { amount: total - entry.amount })];
+}
+
+/** 洗好的一副牌，发完一轮再洗，相邻两张不会一样。 */
+export function createDeck(items, rng = Math.random) {
+  let deck = [];
+  let last;
+  return (fits = () => true) => {
+    let at = deck.findLastIndex(fits);
+    if (at < 0) {
+      deck = [...items];
+      for (let i = deck.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(rng() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      at = deck.findLastIndex((item) => fits(item) && item !== last);
+      if (at < 0) at = deck.findLastIndex(fits);
+    }
+    if (at < 0) return undefined;
+    [last] = deck.splice(at, 1);
+    return last;
+  };
+}
 
 /** 黑白棋一局的手数是五子棋的三四倍，这几样反复收的罚金打七折，整局才落在同一个数上。 */
 const REPEATED = ["corner", "follow", "fake"];
@@ -199,32 +261,79 @@ export function confirmLabel(account, amount) {
 
 // ---------- 屈辱勾选 ----------
 
-export const PLEDGES = {
-  useless: "我承认自己没用，自愿把这笔钱交出来",
-  played: "就算被当面耍着玩，我也愿意乖乖打钱",
-  unworthy: "我不配赢，谢谢姐姐收下我的钱",
-};
+export const PLEDGES = [
+  "我承认自己没用，自愿把钱交出去",
+  "就算被当面耍着玩，我也愿意乖乖打钱",
+  "我不配赢，谢谢姐姐收下我的钱",
+  "这笔钱本来就不该留在我手里",
+  "我就是来送钱的，输赢都认",
+  "不用给我留面子，扣吧",
+  "钱在姐姐手里，比在我手里有用",
+  "我嘴上不服，手已经准备付了",
+  "是我自己点进来的，扣多少都活该",
+  "我存不住钱，姐姐替我花",
+  "工资到手也是给姐姐的，早晚都一样",
+  "骂得对，我就值这点钱",
+  "我不问花在哪儿，只管付",
+  "这顿我请，没我的份也没关系",
+  "我不心疼钱，我心疼姐姐等太久",
+  "再来一次我还是会付，我认了",
+  "明天吃泡面也行，这笔我交",
+  "棋是我自己下臭的，罚我应该的",
+];
 
 const PLAYED = new Set(["ruin", "forbid", "steal", "follow", "fake", "offer", "call", "callMiss"]);
 const ALWAYS = new Set(["death", "gift", "allin", "winTax", "ruin", "forbid", "call", "callMiss"]);
 
+/** 有几句话得对得上场合，别的哪张单都能用。 */
+const PLEDGE_ONLY = {
+  [PLEDGES[1]]: PLAYED,
+  [PLEDGES[2]]: new Set(["winTax", "death", "gift", "ruin"]),
+  [PLEDGES[13]]: new Set(["cart"]),
+  [PLEDGES[17]]: new Set(["follow", "corner", "death", "lossTax", "forbid"]),
+};
+
+const fitsPledge = (kinds) => (text) => !PLEDGE_ONLY[text] || kinds.some((kind) => PLEDGE_ONLY[text].has(kind));
+
+/** 这几张最要命的单，偶尔不给勾，要亲手把话打出来。 */
+export const TYPED = ["我是提款机", "我愿意交", "钱归姐姐", "我活该掏钱", "输了我认罚", "求姐姐收下"];
+export const TYPED_CAP = 2;
+const CLIMAX = new Set(["ruin", "death", "allin", "winTax"]);
+
+/** 一局一到两次：头一回多半会撞上，第二回看运气。 */
+export function shouldType({ kinds, bigQuote = false, typed, rng = Math.random }) {
+  if (typed >= TYPED_CAP) return false;
+  if (!bigQuote && !kinds.some((kind) => CLIMAX.has(kind))) return false;
+  return rng() < (typed ? 0.35 : 0.8);
+}
+
+/** 只掐头尾空格，中间一个字都不能错。 */
+export const matchTyped = (target, value) => String(value ?? "").normalize("NFC").trim() === target;
+
+export const typedPledge = (text) => ({ text, typed: true, value: "", checked: false });
+
+export const typeInto = (pledge, value) => ({ ...pledge, value, checked: matchTyped(pledge.text, value) });
+
+const drawPledge = createDeck(PLEDGES);
+const drawTyped = createDeck(TYPED);
+
 /**
- * 这张单要不要先勾一句。送死、胜利税、报价打回必勾；别的看金额大不大。
- * 返回 null 就是不用勾。
+ * 这张单要不要先认一句。送死、胜利税、报价打回必认；别的看金额大不大。
+ * 返回 null 就是不用认。typed 传本局已经手打过几次，不传就只出勾选。
  */
-export function makePledge(account, lines, { afterReject = false } = {}) {
+export function makePledge(
+  account,
+  lines,
+  { afterReject = false, bigQuote = false, typed = TYPED_CAP, draw = drawPledge, rng = Math.random } = {},
+) {
   const kinds = lines.map((line) => line.kind);
   const heavy = sumLines(lines) >= account.opening * 0.17;
   if (!afterReject && !heavy && !kinds.some((kind) => ALWAYS.has(kind))) return null;
-  const text = kinds.includes("winTax") || kinds.includes("death") || kinds.includes("gift")
-    ? PLEDGES.unworthy
-    : kinds.some((kind) => PLAYED.has(kind)) || afterReject
-      ? PLEDGES.played
-      : PLEDGES.useless;
-  return { text, checked: false };
+  if (shouldType({ kinds, bigQuote, typed, rng })) return typedPledge(drawTyped());
+  return { text: draw(fitsPledge(kinds)), checked: false };
 }
 
-/** 没勾，就按不下去。 */
+/** 没勾、没打对，就按不下去。 */
 export const canConfirm = (pledge) => !pledge || pledge.checked;
 
 /** 普通账目至少隔几手才递一张；挤在一起的先挂着，挂账不动余额。 */
@@ -298,8 +407,7 @@ export function poolAmount(difficulty, seconds) {
   return Math.round((CHARGES.pool.base + 10 * ticks) * rateOf(difficulty));
 }
 
-/** 压住了，只留起步价挂账；拖到底，再加两成。 */
-export const poolSettled = (difficulty) => poolAmount(difficulty, 0);
+/** 压住了免单；拖到底没压住，再加两成。 */
 export const poolBurst = (difficulty, seconds) => Math.round((poolAmount(difficulty, seconds) * 1.2) / 10) * 10;
 
 // ---------- 不平等条款 ----------

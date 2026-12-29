@@ -27,6 +27,7 @@ import { createAudio } from "./audio.js";
 import {
   BIG_FLIP,
   FLIP_FEE,
+  REIMBURSE,
   STAKES,
   accountState,
   allInAmount,
@@ -34,6 +35,7 @@ import {
   buildClearing,
   canConfirm,
   confirmLabel,
+  createDeck,
   finalLine,
   flipFee,
   formatYuan,
@@ -46,14 +48,17 @@ import {
   nearBottom,
   nightKey,
   openAccount,
+  openingLines,
   pay,
   poolAmount,
   poolBurst,
-  poolSettled,
   priceOf,
   quoteAmount,
   rankFor,
   rateOf,
+  refuseMarkup,
+  refusePenalty,
+  reimburseLine,
   shouldAsk,
   slipRoom,
   poolGap,
@@ -65,8 +70,10 @@ import {
   signClause,
   spoken,
   sumLines,
+  typeInto,
 } from "./bill.js";
-import { LINES, fill, howtoFor, pick } from "./dialogue.js";
+import { LINES, fill, howtoFor, pick as pickLine } from "./dialogue.js";
+import { reach, readBoard } from "./gate.js";
 import {
   CALL_SECONDS,
   answerKey,
@@ -260,6 +267,15 @@ const typewriter = createTypewriter($("line"), $("line-live"), (on) => stages.pl
 const titleWriter = createTypewriter($("title-line"), $("title-live"), (on) => stages.title.voice(on));
 
 let game = null;
+/** 上一局是不是输的：回头再坐下，她要拿这个说事。 */
+let lastLost = false;
+/** 她要报的账洗成一副牌，一轮里不重样。 */
+const reimburse = createDeck(REIMBURSE);
+
+/** 她开口前先看一眼真实的棋盘，没有的局面不许说。 */
+const boardFacts = () =>
+  game && readBoard(game.mode, game.board, { last: game.lastPlay, broken: game.broken, lastLost });
+const pick = (kind) => pickLine(kind, Math.random, boardFacts());
 let tick = 0;
 /** 只给 ?debug=1 用：关掉随机事件。 */
 let calm = false;
@@ -279,7 +295,7 @@ function show(screen) {
   window.scrollTo(0, 0);
 }
 
-/** 表情叠着换：新的淡入并轻轻推近，被抓时整块画面震一下。 */
+/** 换姿势走暗场硬切，两张脸从不同时露面；被抓时整块画面震一下。 */
 function setPortrait(kind) {
   if (stages.play.set(kind)) replay(ui.portrait, "push");
   ui.portrait.dataset.mood = kind;
@@ -333,9 +349,11 @@ function remark() {
 
 /** 一张脸占满画面。它在的时候，别的字全部让开；到点自己退，锁定的要点一下。 */
 const flash = createFlash({
-  enter({ name, art, pool, lock, heavy }) {
+  enter({ name, art, pool, shot, lock, heavy }) {
     $("flash-line").textContent = pick(pool).replace(/。(?=.)/, "。\n");
     ui.flash.dataset.art = art;
+    // 同一张底图也分远近：眼神、指尖、俯视，各有各的镜头。
+    ui.flash.dataset.shot = shot;
     ui.flash.dataset.name = name;
     ui.flash.classList.toggle("lock", Boolean(lock));
     ui.flashBtn.hidden = !lock;
@@ -406,6 +424,7 @@ function cancelPending() {
   hideEvents();
   sfx.poolOff();
   flash.clear();
+  hidePush();
   for (const key of ["_cheatResolve", "_popupResolve", "_offerResolve", "_specialResolve", "_tapResolve"]) {
     resolveIf(key);
   }
@@ -504,6 +523,15 @@ function freshGame(diffId, mode = store.mode) {
     line: "",
     lastMove: null,
     lastFlips: [],
+    /** 最近一手的来历，给台词门控用。 */
+    lastPlay: null,
+    /** 她动手抹子之前，你那条线有几颗。 */
+    broken: 0,
+    /** 这一局已经手打过几次认账。 */
+    typed: 0,
+    bill: null,
+    popupMarkup: 1,
+    poolDouble: false,
   };
 }
 
@@ -714,6 +742,7 @@ function playStone(move, color) {
   game.lastFlips = played.flips;
   game.dropped = true;
   game.lastMove = { r: move.r, c: move.c };
+  game.lastPlay = { cell: [move.r, move.c], by: color, flips: played.flips.length };
   sfx.place(color === BLACK);
   sfx.flips(played.flips.length, color === BLACK);
   return played;
@@ -735,7 +764,27 @@ function runTimedFill(fillEl, total, stillOn) {
 
 /* ---------- 划款：所有的钱都从这里走 ---------- */
 
-/** 真正扣钱。只会在玩家按下确认之后被调用。 */
+let pushTimer = 0;
+
+function hidePush() {
+  clearTimeout(pushTimer);
+  $("bank-push").classList.remove("in");
+  $("bank-push").hidden = true;
+}
+
+/** 手机上每划一笔，顶栏下展开一条动账提醒，两秒多自己收。负号和 ¥ 用不断行符粘住。 */
+function bankPush(lines, amount) {
+  if (!window.matchMedia("(max-width: 768px)").matches) return;
+  const what = lines.length > 1 ? `${lines[0].reason}等 ${lines.length} 笔` : lines[0].reason;
+  $("bank-push-text").textContent = `已支出 ${formatYuan(amount)} · ${what} · 余额 ${formatYuan(game.account.balance).replace(/^(\D)(?=¥)/, "$1\u2060")}`;
+  $("bank-push").hidden = false;
+  replay($("bank-push"), "in");
+  sfx.push();
+  if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([18, 40, 18]);
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(hidePush, 2400);
+}
+
 /** 记一笔账。押过生活费以后，底价全部翻倍。 */
 const charge = (kind, options = {}) =>
   makeLine(kind, game.diff.id, {
@@ -743,6 +792,7 @@ const charge = (kind, options = {}) =>
     ...options,
   });
 
+/** 真正扣钱。只会在玩家按下确认之后被调用。 */
 function deduct(lines, yielded = false) {
   const before = rankFor(store.tribute).index;
   const wasOverdrawn = accountState(game.account).overdrawn;
@@ -755,6 +805,7 @@ function deduct(lines, yielded = false) {
   sfx.drain(amount);
   renderAccount(amount);
   renderTop();
+  bankPush(lines, amount);
 
   const large = amount >= game.account.opening * 0.15;
   setPortrait(large || accountState(game.account).overdrawn ? "win" : "idle");
@@ -791,12 +842,23 @@ function mayAsk(force) {
   return shouldAsk({ hostMoves, lastAsk, confirms: account.confirms, pending: pending.length, difficulty: game.diff.id });
 }
 
-/** 她要你先勾的那一句。没勾之前，确认按钮是死的。 */
+/** 她要你先认的那一句：平时勾一下，要紧的单子得亲手打出来。没认之前，确认按钮是死的。 */
 function paintPledge(where, pledge) {
   game.pledge = pledge;
-  $(`${where}-pledge`).hidden = !pledge;
+  const typed = Boolean(pledge && pledge.typed);
+  if (typed && !pledge.counted) {
+    pledge.counted = true;
+    game.typed += 1;
+  }
+  $(`${where}-pledge`).hidden = !pledge || typed;
   $(`${where}-check`).checked = Boolean(pledge && pledge.checked);
   $(`${where}-pledge-text`).textContent = pledge ? pledge.text : "";
+  $(`${where}-typed`).hidden = !typed;
+  $(`${where}-typed-text`).textContent = typed ? pledge.text : "";
+  const input = $(`${where}-type`);
+  const value = typed ? pledge.value : "";
+  if (input.value !== value) input.value = value;
+  input.classList.toggle("ok", typed && pledge.checked);
 }
 
 function paintSlip(lines, line) {
@@ -810,7 +872,7 @@ function paintSlip(lines, line) {
   $("slip-after").textContent = formatYuan(after);
   ui.slip.classList.toggle("debt", after < 0);
   ui.slipBtn.textContent = confirmLabel(account, amount);
-  paintPledge("slip", makePledge(account, lines));
+  paintPledge("slip", makePledge(account, lines, { typed: game.typed }));
   ui.slipBtn.disabled = !canConfirm(game.pledge);
 }
 
@@ -819,8 +881,23 @@ function togglePledge(where, checked) {
   if (!game || !game.pledge) return;
   game.pledge.checked = checked;
   sfx.click();
+  paintConfirm(where);
+}
+
+function paintConfirm(where) {
   if (where === "slip") ui.slipBtn.disabled = !canConfirm(game.pledge);
   else ui.quoteBtn.disabled = !quoteAmount(game.quote) || !canConfirm(game.pledge);
+}
+
+/** 照着打。一字不差，按钮才亮；拼音打到一半不算。 */
+function typePledge(where, value) {
+  if (!game || !game.pledge || !game.pledge.typed) return;
+  const was = game.pledge.checked;
+  game.pledge = typeInto(game.pledge, value);
+  if (where === "quote" && game.quote) game.quote.pledge = game.pledge;
+  if (game.pledge.checked && !was) sfx.click();
+  $(`${where}-type`).classList.toggle("ok", game.pledge.checked);
+  paintConfirm(where);
 }
 
 /**
@@ -846,7 +923,8 @@ async function demand(lines, { force = false, yielded = false, line } = {}) {
   sfx.popup();
   renderAccount();
   renderBoard();
-  (ui.slipBtn.disabled ? $("slip-check") : ui.slipBtn).focus({ preventScroll: true });
+  const first = game.pledge?.typed ? $("slip-type") : ui.slipBtn.disabled ? $("slip-check") : ui.slipBtn;
+  first.focus({ preventScroll: true });
   const agreed = await waitForPlayer("_slipResolve", 0, false);
   if (stale(token) || !agreed) return false;
   game.slip = null;
@@ -877,10 +955,15 @@ function paintQuote() {
     }),
   );
   const amount = quoteAmount(quote);
-  const pledge = amount
-    ? makePledge(account, [charge(quote.kind || "follow", { amount })], { afterReject: quote.refusals > 0 })
-    : null;
-  if (pledge && game.pledge && game.pledge.text === pledge.text) pledge.checked = game.pledge.checked;
+  // 一张报价单只认一句，换档不换话，打了一半的字也不会丢。
+  if (amount && !quote.pledge) {
+    quote.pledge = makePledge(account, [charge(quote.kind || "follow", { amount })], {
+      afterReject: quote.refusals > 0,
+      bigQuote: ["ruin", "forbid"].includes(quote.kind),
+      typed: game.typed,
+    });
+  }
+  const pledge = amount ? quote.pledge : null;
   paintPledge("quote", pledge);
   ui.quoteBtn.disabled = !amount || !canConfirm(pledge);
   ui.quoteBtn.textContent = amount ? confirmLabel(account, amount) : quote.refusals ? "重选一档" : "先选一档";
@@ -983,7 +1066,7 @@ async function maybeAllIn(force = false) {
 
 /* ---------- 退出键 ---------- */
 
-/** 中盘来要一次退出键。交了，顶栏的「离开」就归她；角落的「紧急离席」永远能用。 */
+/** 中盘来要一次退出键。交了，顶栏的「离开」就归她；最上面的「紧急离席」永远能用。 */
 async function maybeExitKey(force = false) {
   if (!game || game.ending || game.over) return false;
   if (!force && !keyDue({ mode: game.mode, hostMoves: game.hostMoves, state: game.exitKey })) return false;
@@ -992,7 +1075,6 @@ async function maybeExitKey(force = false) {
   if (stale(token)) return false;
   game.exitKey = "asked";
   $("key-text").textContent = pick("keyAsk");
-  $("key-note").textContent = `交了，顶上的「离开」就锁死，只剩右下角一个「紧急离席」。不敢交，记一笔怂包费 ${formatYuan(charge("coward").amount)}。`;
   setPortrait("tease");
   sfx.popup();
   renderBoard();
@@ -1001,7 +1083,6 @@ async function maybeExitKey(force = false) {
   if (stale(token)) return false;
   game.exitKey = answerKey(game.exitKey, yes);
   if (yes) {
-    markDeath(game.account);
     flash.hit("key");
     sayKind("keyGiven");
     setPortrait("win");
@@ -1155,6 +1236,7 @@ function stain(r, c, to) {
   game.board[r][c] = to;
   game.lastFlips = to === EMPTY ? [] : [[r, c]];
   game.lastMove = null;
+  game.lastPlay = null;
 }
 
 /* ---------- 偷子 ---------- */
@@ -1283,8 +1365,11 @@ function maybePopup(force = false) {
   game.popup = true;
   game.lastDrop = game.hostMoves;
   game.curtain = null;
-  $("popup-text").textContent = pick("cart");
-  $("btn-popup-pay").textContent = `代付 ${formatYuan(priceOf("cart", game.diff.id, game.stakeTimes))}`;
+  const times = game.stakeTimes * lengthRate("cart", game.mode) * squeezeOf(game.diff.id, game.mode);
+  game.bill = reimburseLine(reimburse(), game.diff.id, times * game.popupMarkup);
+  $("popup-title").textContent = game.bill.reason;
+  $("popup-text").textContent = pick(game.popupMarkup > 1 ? "cartUp" : "cart");
+  $("btn-popup-pay").textContent = `代付 ${formatYuan(game.bill.amount)}`;
   chatter("popup");
   sfx.popup();
   renderBoard();
@@ -1295,14 +1380,62 @@ async function answerPopup(payIt) {
   if (!game || !game.popup) return;
   const token = tick;
   game.popup = false;
+  const { bill } = game;
+  game.bill = null;
   if (!payIt) {
-    sfx.click();
-    sayKind("popupClose");
-    renderBoard();
+    await refuseBill(token);
     return;
   }
-  await demand([charge("cart")], { force: true });
+  game.popupMarkup = 1;
+  await demand([bill], { force: true });
   if (!stale(token)) renderBoard();
+}
+
+/** 拒付没有白拒的：抹掉你最要紧的一颗，或者当场挂违约金；下一张还得涨价。 */
+async function refuseBill(token) {
+  game.popupMarkup = refuseMarkup();
+  setPortrait("tease");
+  const spot = refuseSpot();
+  if (!spot || refusePenalty({ stones: countStones(game.board).white }) === "fee") {
+    flash.hit("refuse");
+    sayKind("popupFee");
+    renderBoard();
+    await demand([charge("dodge")], { force: true });
+    if (!stale(token)) renderBoard();
+    return;
+  }
+  // 轮到你走的时候才需要重新看局面；偷子窗口里由 resolveCheat 收尾。
+  const mine = !game.cheat;
+  if (mine) game.busy = true;
+  const [r, c] = spot;
+  if (game.mode === "gomoku") {
+    game.broken = reach(game.board, WHITE);
+    // 染黑要是正好替她连成五，就改成抹掉。
+    const black = gomoku.smear(game.board, spot, BLACK);
+    stain(r, c, gomoku.winLine(black, spot) ? EMPTY : BLACK);
+  } else {
+    stain(r, c, BLACK);
+  }
+  sfx.flips(1, true);
+  flash.hit("refuse");
+  sayKind("popupClose");
+  renderTop();
+  renderBoard();
+  if (!mine) return;
+  await wait(900);
+  if (stale(token) || (await handOver(token)) || stale(token)) return;
+  game.busy = false;
+  renderBoard();
+}
+
+/** 你最要紧的那颗白子；正被她按着的那格不算。 */
+function refuseSpot() {
+  const board = cloneBoard(game.board);
+  if (game.cheat) board[game.cheat.r][game.cheat.c] = EMPTY;
+  if (!board.some((row) => row.includes(WHITE))) return null;
+  if (game.mode === "gomoku") return gomoku.keyStone(board, WHITE);
+  const found = keyStone(board, WHITE);
+  return found && [found.r, found.c];
 }
 
 function maybeCurtain(force = false) {
@@ -1403,6 +1536,7 @@ function seize(ratio) {
     }
     game.lastFlips = taken;
     game.lastMove = null;
+    game.lastPlay = null;
     if (taken.length) sfx.flips(taken.length, true);
     return;
   }
@@ -1410,6 +1544,7 @@ function seize(ratio) {
   game.board = board;
   game.lastFlips = taken.map(({ r, c }) => [r, c]);
   game.lastMove = null;
+  game.lastPlay = null;
   sfx.flips(taken.length, true);
 }
 
@@ -1481,7 +1616,7 @@ async function maybeTap(force = false) {
   return "held";
 }
 
-/** 滚动征收池：数字每秒往上滚。压住只留起步价，交了就停，拖到底加五成再抹掉一片子。 */
+/** 滚动征收池：数字每秒往上滚。压住就免单，下次加倍，交了就停，拖到底加两成再抹掉一片子。 */
 async function maybePool(force = false) {
   const { diff } = game;
   if (!force) {
@@ -1490,13 +1625,16 @@ async function maybePool(force = false) {
   }
   const token = tick;
   const start = Date.now();
-  const times = game.stakeTimes * poolRate(diff.id, game.mode);
+  // 上一次让你压住了，这一次加倍。
+  const doubled = game.poolDouble;
+  game.poolDouble = false;
+  const times = game.stakeTimes * poolRate(diff.id, game.mode) * (doubled ? 2 : 1);
   const amountNow = () => Math.round(poolAmount(diff.id, (Date.now() - start) / 1000) * times);
   let left = diff.resistTaps;
   let shown = amountNow();
   game.pool = { amount: shown };
   ui.pool.classList.remove("critical");
-  const line = pick("pool");
+  const line = pick(doubled ? "poolDouble" : "pool");
   $("pool-text").textContent = line;
   $("pool-left").textContent = String(left);
   const paint = () => {
@@ -1555,7 +1693,9 @@ async function maybePool(force = false) {
     sayKind("poolStop");
     sfx.relief();
     renderBoard();
-    await demand([charge("pool", { amount: Math.round(poolSettled(diff.id) * times) })]);
+    // 压住就是真免单，一分不扣；账记在下一次头上。
+    game.poolDouble = true;
+    await wait(700);
   } else {
     setPortrait("win");
     sayKind("poolBurst");
@@ -1861,6 +2001,7 @@ async function ruinMove(cell, made, force = "") {
     (!force &&
       (double ? Math.random() < forbidChance : made === "three" && room && Math.random() < forbidChance * 0.3));
   if (forbid) {
+    game.broken = reach(game.board, WHITE);
     if (!double) game.smears += 1;
     stain(cell[0], cell[1], EMPTY);
     setPortrait("tease");
@@ -1875,6 +2016,7 @@ async function ruinMove(cell, made, force = "") {
   const victim = gomoku.stoneToRuin(game.board, cell, WHITE);
   if (!victim) return;
   const first = game.smears === 0;
+  game.broken = reach(game.board, WHITE);
   game.smears += 1;
   // 染黑要是正好替她连成五，就改成抹掉：她要的是你难受，不是草草收场。
   const black = gomoku.smear(game.board, victim, BLACK);
@@ -1887,19 +2029,22 @@ async function ruinMove(cell, made, force = "") {
   await wait(1000);
   if (stale(token)) return;
   if (first) {
-    const line = game.boughtFirst ? pick(kind) : LINES.smear[0];
+    const line = !game.boughtFirst && game.broken >= 3 ? LINES.smear[0] : pick(kind);
     await demand([charge("ruin")], { force: true, line });
   } else {
     await askQuote("ruin", true);
   }
 }
 
-/** 先手归谁：花钱，或者认命。返回 true 表示你先下。 */
+/** 开局卡：先手归谁和入场税一次认完，点哪个就按哪个的数划走。返回 true 表示你先下。 */
 async function offerFirst() {
   const token = tick;
   const line = pick("first");
+  const squeeze = squeezeOf(game.diff.id, game.mode);
+  const bills = { yield: openingLines(false, game.diff.id, squeeze), buy: openingLines(true, game.diff.id, squeeze) };
   $("first-text").textContent = line;
-  $("btn-first-buy").textContent = `花钱买先手 · 亲手确认 ${formatYuan(priceOf("first", game.diff.id))}`;
+  $("btn-first-buy").textContent = `抢先手 · 合并支付 ${formatYuan(sumLines(bills.buy))} 开局`;
+  $("btn-first-yield").textContent = `认命后手 · 交入场税 ${formatYuan(sumLines(bills.yield))} 开局`;
   game.first = true;
   setPortrait("tease");
   say(line);
@@ -1908,15 +2053,12 @@ async function offerFirst() {
   const bought = await waitForPlayer("_firstResolve", 0, false);
   if (stale(token)) return false;
   game.first = false;
-  renderBoard();
-  if (bought) {
-    await demand([charge("first")], { force: true, line: pick("firstBuy") });
-    if (stale(token)) return false;
-    game.boughtFirst = true;
-  }
+  game.boughtFirst = bought;
+  deduct(bought ? bills.buy : bills.yield);
   setPortrait(bought ? "tease" : "win");
   sayKind(bought ? "firstBuy" : "firstYield");
-  await wait(900);
+  renderBoard();
+  await wait(700);
   return bought;
 }
 
@@ -2206,6 +2348,7 @@ async function endGame() {
 }
 
 function showClearing({ black, white, won, drawn }) {
+  lastLost = !won && !drawn;
   const { account, diff } = game;
   const bill = buildClearing(account);
   const now = new Date();
@@ -2253,16 +2396,21 @@ async function beginMatch(diffId, again = false) {
   show(ui.play);
   buildBoard();
   setPortrait("idle");
+  // 上一局的扣款红字不带进新账。
+  ui.delta.textContent = "";
+  ui.delta.classList.remove("show");
+  ui.tab.classList.remove("hit");
   renderAccount();
   store.visits += 1;
   sayKind(again ? "restart" : "greet", { open: spoken(game.account.opening) });
   ui.turnHint.textContent = game.mode === "gomoku" ? "" : HINT.first;
   renderBoard();
-  await wait(1100);
+  await wait(game.mode === "gomoku" ? 500 : 1100);
   if (stale(token)) return;
-  await demand([charge("entry")], { force: true, line: pick("slipFirst") });
-  if (stale(token)) return;
-  if (game.mode === "gomoku") {
+  if (game.mode !== "gomoku") {
+    await demand([charge("entry")], { force: true, line: pick("slipFirst") });
+    if (stale(token)) return;
+  } else {
     const mine = await offerFirst();
     if (stale(token)) return;
     if (mine) {
@@ -2414,6 +2562,12 @@ function bind() {
   });
   $("slip-check").addEventListener("change", (event) => togglePledge("slip", event.target.checked));
   $("quote-check").addEventListener("change", (event) => togglePledge("quote", event.target.checked));
+  for (const where of ["slip", "quote"]) {
+    const input = $(`${where}-type`);
+    for (const type of ["input", "compositionend"]) {
+      input.addEventListener(type, () => typePledge(where, input.value));
+    }
+  }
   // 安全出口：不签，直接走，一分不扣。
   on("btn-slip-exit", goTitle);
   on("btn-quote-exit", goTitle);
@@ -2517,6 +2671,7 @@ function debugApi() {
     setBoard(board) {
       game.board = cloneBoard(board);
       game.lastMove = null;
+      game.lastPlay = null;
       renderBoard();
     },
     setBalance(value) {

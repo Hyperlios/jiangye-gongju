@@ -25,7 +25,6 @@ import {
   poolAmount,
   poolBurst,
   POOL_TICK,
-  poolSettled,
   priceOf,
   quoteAmount,
   rankFor,
@@ -271,7 +270,6 @@ test("every pressure event carries both a resist and a surrender button", () => 
 
 test("the collection pool starts at ¥50 and climbs ¥10 every tick", () => {
   for (const diffId of TIERS) {
-    assert.equal(poolSettled(diffId), poolAmount(diffId, 0));
     const steps = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((s) => poolAmount(diffId, s));
     for (let i = 1; i < steps.length; i += 1) assert.ok(steps[i] > steps[i - 1], `${diffId} ${i}`);
   }

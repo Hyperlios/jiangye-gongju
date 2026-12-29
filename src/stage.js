@@ -19,12 +19,12 @@ const sheet = (name) => ({
   talk: `assets/host-${name}-talk.jpg`,
 });
 
-/** 每个表情一组同尺寸、像素对齐的图。被抓那张只有一张，靠抖动撑住。 */
+/** 每个表情一组同尺寸、像素对齐的图。被抓也不脸红：用伸手逼近那张，靠暗红一闪和震动区分。 */
 export const SPRITES = {
   idle: sheet("idle"),
   tease: sheet("tease"),
   win: sheet("win"),
-  caught: { base: "assets/host-caught.jpg" },
+  caught: sheet("tease"),
 };
 
 /** 眨眼（毫秒）：隔多久一次、闭上、停住、睁开，以及补眨一下的概率。 */
@@ -46,6 +46,46 @@ export function preload(paths) {
       return loaded.get(path);
     }),
   );
+}
+
+/** 换姿势（毫秒）：先压暗，暗到底的那一刻硬切，再亮起来。加起来 95，看着是一次红黑闪。 */
+export const CUT = { dark: 45, rise: 50 };
+
+/**
+ * 换姿势的状态机，不碰 DOM。show 是硬切，dim 是压暗或亮起。
+ * 任何时刻只有一个姿势是可见的：四张立绘姿势对不上，淡入淡出会叠出两张脸。
+ */
+export function createCut({ show, dim, later = setTimeout }) {
+  let shown = "";
+  let next = "";
+  let busy = false;
+  const settle = () => {
+    shown = next;
+    show(shown);
+    dim(false);
+    later(() => {
+      busy = false;
+      if (next !== shown) start();
+    }, CUT.rise);
+  };
+  const start = () => {
+    busy = true;
+    dim(true);
+    later(settle, CUT.dark);
+  };
+  return {
+    get shown() {
+      return shown;
+    },
+    /** 第一张直接亮出来；之后的都走闪切，闪到一半又换人就以最后一个为准。 */
+    to(kind) {
+      next = kind;
+      if (!shown) {
+        shown = kind;
+        show(kind);
+      } else if (!busy && next !== shown) start();
+    },
+  };
 }
 
 /**
@@ -150,7 +190,15 @@ export function createStage(el, kinds) {
     rig.append(mood);
   }
   tilt.append(rig);
-  el.replaceChildren(tilt);
+  const veil = document.createElement("div");
+  veil.className = "cut";
+  el.replaceChildren(tilt, veil);
+  const cut = createCut({
+    show: (kind) => {
+      for (const mood of rig.children) mood.classList.toggle("on", mood.dataset.kind === kind);
+    },
+    dim: (on) => el.classList.toggle("dim", on),
+  });
   const face = createFace({
     paint({ shut, open }) {
       rig.classList.toggle("shut", shut);
@@ -166,7 +214,7 @@ export function createStage(el, kinds) {
       const next = kinds.includes(kind) ? kind : kinds[0];
       if (stage.kind === next) return false;
       stage.kind = next;
-      for (const mood of rig.children) mood.classList.toggle("on", mood.dataset.kind === next);
+      cut.to(next);
       return true;
     },
     voice: (on) => face.voice(on && !calm()),
@@ -341,24 +389,26 @@ export function billRow({ reason, count = 1, amount }) {
  * rank 高的可以打断低的；同级或更低的在画面还占着的时候直接丢掉，不排队。
  */
 export const FLASHES = {
-  steal: { art: "tease", pool: "flashSteal", ms: 860, rank: 2 },
-  smear: { art: "win", pool: "flashSmear", ms: 1050, rank: 4, heavy: true },
-  forbid: { art: "tease", pool: "flashForbid", ms: 920, rank: 3, heavy: true },
-  fake: { art: "idle", pool: "flashFake", ms: 780, rank: 2 },
-  reject: { art: "tease", pool: "flashReject", ms: 820, rank: 3 },
-  dare: { art: "idle", pool: "flashDare", ms: 860, rank: 2 },
-  death: { art: "win", pool: "flashDeath", ms: 1100, rank: 5, heavy: true },
-  gift: { art: "tease", pool: "flashGift", ms: 960, rank: 4, heavy: true },
-  coward: { art: "idle", pool: "flashCoward", ms: 760, rank: 2 },
-  warn: { art: "idle", pool: "flashWarn", ms: 860, rank: 3 },
-  allin: { art: "win", pool: "flashAllin", ms: 1050, rank: 5, heavy: true },
-  empty: { art: "win", pool: "flashEmpty", ms: 1100, rank: 5, heavy: true },
+  steal: { art: "tease", shot: "eyes", pool: "flashSteal", ms: 860, rank: 2 },
+  smear: { art: "win", shot: "eyes", pool: "flashSmear", ms: 1050, rank: 4, heavy: true },
+  forbid: { art: "tease", shot: "point", pool: "flashForbid", ms: 920, rank: 3, heavy: true },
+  fake: { art: "idle", shot: "face", pool: "flashFake", ms: 780, rank: 2 },
+  reject: { art: "tease", shot: "face", pool: "flashReject", ms: 820, rank: 3 },
+  /** 拒付她的账单：手指直接戳到眼前。 */
+  refuse: { art: "tease", shot: "point", pool: "flashRefuse", ms: 960, rank: 4, heavy: true },
+  dare: { art: "idle", shot: "face", pool: "flashDare", ms: 860, rank: 2 },
+  death: { art: "win", shot: "smirk", pool: "flashDeath", ms: 1100, rank: 5, heavy: true },
+  gift: { art: "win", shot: "smirk", pool: "flashGift", ms: 960, rank: 4, heavy: true },
+  coward: { art: "idle", shot: "above", pool: "flashCoward", ms: 760, rank: 2 },
+  warn: { art: "idle", shot: "eyes", pool: "flashWarn", ms: 860, rank: 3 },
+  allin: { art: "win", shot: "smirk", pool: "flashAllin", ms: 1050, rank: 5, heavy: true },
+  empty: { art: "win", shot: "throne", pool: "flashEmpty", ms: 1100, rank: 5, heavy: true },
   /** 没接电话：盖过正在喊的别的话。 */
-  call: { art: "win", pool: "flashCall", ms: 1100, rank: 6, heavy: true },
+  call: { art: "win", shot: "face", pool: "flashCall", ms: 1100, rank: 6, heavy: true },
   /** 交出退出键：这句长，要让人读完。 */
-  key: { art: "win", pool: "keyLock", ms: 2800, rank: 7, heavy: true },
+  key: { art: "idle", shot: "above", pool: "keyLock", ms: 2800, rank: 7, heavy: true },
   /** 锁定的一种：不点就不退。 */
-  final: { art: "win", pool: "flashFinal", lock: true, rank: 9, heavy: true },
+  final: { art: "win", shot: "throne", pool: "flashFinal", lock: true, rank: 9, heavy: true },
 };
 
 /**
