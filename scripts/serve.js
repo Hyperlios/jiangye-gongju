@@ -15,6 +15,7 @@ const types = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".webp": "image/webp",
+  ".mp4": "video/mp4",
 };
 
 createServer(async (req, res) => {
@@ -24,10 +25,21 @@ createServer(async (req, res) => {
     if (hidden) throw new Error("hidden");
     const file = join(root, path.endsWith(sep) ? join(path, "index.html") : path);
     const body = await readFile(file);
-    res.writeHead(200, {
+    const headers = {
       "Content-Type": types[extname(file)] || "application/octet-stream",
       "Cache-Control": "no-cache",
-    });
+      "Accept-Ranges": "bytes",
+    };
+    // Safari 不给分段就不放视频。
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+    const from = range ? Number(range[1]) : 0;
+    if (range && from < body.length) {
+      const to = Math.min(range[2] ? Number(range[2]) : Infinity, body.length - 1);
+      res.writeHead(206, { ...headers, "Content-Range": `bytes ${from}-${to}/${body.length}` });
+      res.end(body.subarray(from, to + 1));
+      return;
+    }
+    res.writeHead(200, headers);
     res.end(body);
   } catch {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });

@@ -50,7 +50,7 @@ export function mountReimburse(body, ctx) {
       h("p", { class: "slip-line" }, text),
       h("p", { class: "slip-after" }, next
         ? `相册里《${next.item.title}》还差 ${formatYuan(next.left)} 就亮。`
-        : "相册七张全亮了，再没有可以给你看的。"),
+        : "相册全亮了，再没有可以给你看的。"),
       button("去看相册", () => ctx.go("gallery"), "solid"),
       button("知道了", () => dialogs.close()),
     ]);

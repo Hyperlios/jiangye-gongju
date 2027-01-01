@@ -36,10 +36,12 @@ const required = [
   "src/games/rush.js",
   "src/hub.js",
   "src/hublines.js",
+  "src/live.js",
   "src/reimburse.js",
   "src/views/dialogs.js",
   "src/views/dom.js",
   "src/views/gallery.js",
+  "src/views/look.js",
   "src/views/mindgame.js",
   "src/views/monopoly.js",
   "src/views/reimburse.js",
@@ -49,6 +51,14 @@ const required = [
   "assets/gallery/gallery-luxury-shopping.jpg",
   "assets/gallery/gallery-night-window.jpg",
   "assets/gallery/gallery-snap-heels.jpg",
+  "assets/gallery/gallery-mirror-lipstick.jpg",
+  "assets/gallery/gallery-velvet-throne.jpg",
+  "assets/gallery/gallery-midnight-collar.jpg",
+  "assets/gallery/gallery-blackcard-tease.jpg",
+  "assets/video/host-idle.mp4",
+  "assets/video/host-tease.mp4",
+  "assets/video/host-win.mp4",
+  "assets/video/gallery-snap-heels.mp4",
 ];
 
 for (const file of required) {

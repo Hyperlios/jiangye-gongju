@@ -1,5 +1,6 @@
 // 只管「怎么演」：立绘、打字机、数字滚动、账目条。不碰棋局逻辑。
 import { formatYuan } from "./bill.js";
+import { CLIPS, createClip, live, makeVideo } from "./live.js";
 
 const calm = () =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -11,7 +12,7 @@ export function replay(el, name) {
   el.classList.add(name);
 }
 
-/* ---------- 立绘：三层叠图 + 眨眼 + 对口型 + 呼吸 + 视差 ---------- */
+/* ---------- 立绘：循环短片；放不了就退回三层叠图 + 眨眼 + 对口型，都带呼吸和视差 ---------- */
 
 const sheet = (name) => ({
   base: `assets/host-${name}.jpg`,
@@ -59,13 +60,15 @@ export function createCut({ show, dim, later = setTimeout }) {
   let shown = "";
   let next = "";
   let busy = false;
+  let again = false;
   const settle = () => {
     shown = next;
+    again = false;
     show(shown);
     dim(false);
     later(() => {
       busy = false;
-      if (next !== shown) start();
+      if (next !== shown || again) start();
     }, CUT.rise);
   };
   const start = () => {
@@ -84,6 +87,12 @@ export function createCut({ show, dim, later = setTimeout }) {
         shown = kind;
         show(kind);
       } else if (!busy && next !== shown) start();
+    },
+    /** 姿势没变、但静图要换成短片（或者换回来）：两边构图有出入，也走一次闪切。 */
+    refresh() {
+      if (!shown) return;
+      if (busy) again = true;
+      else start();
     },
   };
 }
@@ -166,6 +175,7 @@ export function createFace({ paint, later = setTimeout, cancel = clearTimeout, r
 /**
  * 在 el 里搭一套立绘：.tilt（视差）> .rig（呼吸）> 每个表情一个 .mood > base / talk / blink 三层。
  * 三层都是绝对定位同一尺寸，之后只切类名。
+ * 短片叠在所有 .mood 上面，不透明、没有淡入，同一时刻最多露一支；露着的时候底下的脸不眨眼。
  */
 export function createStage(el, kinds) {
   const tilt = document.createElement("div");
@@ -189,13 +199,24 @@ export function createStage(el, kinds) {
     }
     rig.append(mood);
   }
+  const reel = new Map();
+  for (const kind of kinds) {
+    const src = CLIPS[kind];
+    if (reel.has(src)) continue;
+    const video = makeVideo(src, SPRITES[kind].base);
+    video.dataset.kind = kind;
+    reel.set(src, createClip(video, () => turned(src)));
+    rig.append(video);
+  }
   tilt.append(rig);
   const veil = document.createElement("div");
   veil.className = "cut";
   el.replaceChildren(tilt, veil);
   const cut = createCut({
     show: (kind) => {
-      for (const mood of rig.children) mood.classList.toggle("on", mood.dataset.kind === kind);
+      for (const mood of rig.querySelectorAll(".mood")) mood.classList.toggle("on", mood.dataset.kind === kind);
+      paint(kind);
+      rest();
     },
     dim: (on) => el.classList.toggle("dim", on),
   });
@@ -205,6 +226,29 @@ export function createStage(el, kinds) {
       rig.classList.toggle("speak", open);
     },
   });
+  let awake = false;
+  /** 现在该放哪一支。没露面、开关关着就是没有。 */
+  const due = () => (awake && live.on ? reel.get(CLIPS[stage.kind]) : undefined);
+  /** 只在硬切的那一刻（或者整屏藏着）决定露短片还是露静图。 */
+  function paint(kind = cut.shown) {
+    const clip = reel.get(CLIPS[kind]);
+    const rolling = awake && live.on && clip.ready;
+    for (const other of reel.values()) other.video.classList.toggle("on", rolling && other === clip);
+    el.classList.toggle("rolling", rolling);
+    if (awake && !rolling && !calm()) face.start();
+    else face.stop();
+  }
+  function rest() {
+    const clip = due();
+    for (const other of reel.values()) if (other !== clip) other.stop();
+  }
+  /** 一支片子走起来了或者停了。闲坐那支和静图对得上，直接换；别的走闪切。 */
+  function turned(src) {
+    if (!awake || src !== CLIPS[cut.shown]) return;
+    if (src === CLIPS.idle) paint();
+    else cut.refresh();
+    if (reel.get(src).ready) for (const other of reel.values()) other.warm();
+  }
   const stage = {
     el,
     tilt,
@@ -214,14 +258,29 @@ export function createStage(el, kinds) {
       const next = kinds.includes(kind) ? kind : kinds[0];
       if (stage.kind === next) return false;
       stage.kind = next;
+      // 先让下一支走起来，压暗的工夫它就能接上。
+      due()?.play();
       cut.to(next);
       return true;
     },
     voice: (on) => face.voice(on && !calm()),
-    /** 这一屏露出来了才眨眼；开了「减少动态效果」就一直睁着眼、合着嘴。 */
-    start: () => (calm() ? face.stop() : face.start()),
-    stop: () => face.stop(),
+    /** 这一屏露出来了才放片子、才眨眼；开了「减少动态效果」就是一张不动的图。 */
+    start() {
+      awake = true;
+      paint();
+      due()?.play();
+    },
+    stop() {
+      awake = false;
+      paint();
+      rest();
+    },
   };
+  live.watch(() => {
+    if (!awake) return;
+    due()?.play();
+    cut.refresh();
+  });
   stage.set(kinds[0]);
   return stage;
 }

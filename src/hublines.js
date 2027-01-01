@@ -10,7 +10,7 @@ export const TABS = [
 /** pain 是榨金指数，一到五。wide 的卡片占两格，带图。 */
 export const CARDS = [
   { id: "reimburse", tab: "daily", name: "日常报销大厅", sub: "她今天花的八笔，等你认。", pain: 4, wide: true, art: "assets/gallery/gallery-luxury-shopping.jpg", at: "50% 18%", icon: "receipt" },
-  { id: "gallery", tab: "daily", name: "绛夜私密相册", sub: "七张图，交够了才亮。", pain: 3, icon: "photo" },
+  { id: "gallery", tab: "daily", name: "绛夜私密相册", sub: "十一张图，交够了才亮。", pain: 3, icon: "photo" },
   { id: "gomoku", tab: "game", name: "绛夜五子棋", sub: "先连五颗的赢。她先手。", pain: 4, wide: true, art: "assets/host-tease.jpg", at: "50% 12%", icon: "stones" },
   { id: "othello", tab: "game", name: "绛夜黑白棋", sub: "翻走你几颗，就收几颗的钱。", pain: 4, icon: "disc" },
   { id: "rush", tab: "game", name: "60 秒倒数 RUSH", sub: "让你别点，你得忍得住。", pain: 5, icon: "clock" },
@@ -39,7 +39,6 @@ export const HUB_LINES = {
   short: "这一笔你现在付不起。",
   reimburse: "今天花了八笔，都在这儿。挑着付，别让我催。",
   gallery: "看可以，先把钱交够。",
-  locked: "还没到你看的时候。",
   ledger: "你的每一笔我都记着。",
 };
 

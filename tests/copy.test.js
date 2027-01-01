@@ -14,7 +14,7 @@ const page = read("index.html");
 const gate = page.match(/<section id="gate"[\s\S]*?<\/section>/)[0];
 
 const FILES = [
-  "src/hub.js", "src/hublines.js", "src/economy.js", "src/reimburse.js", "src/gallery.js", "src/api.js",
+  "src/hub.js", "src/hublines.js", "src/economy.js", "src/reimburse.js", "src/gallery.js", "src/api.js", "src/live.js",
   ...["views", "games"].flatMap((dir) => readdirSync(new URL(`../src/${dir}/`, import.meta.url)).map((file) => `src/${dir}/${file}`)),
 ];
 /** 只扫会显示出来的字，注释不算。 */
@@ -76,6 +76,14 @@ test("nothing in the hall stacks above the way out", () => {
   const layers = [...css.matchAll(/z-index:\s*(\d+)/g)].map(([, z]) => Number(z));
   assert.ok(Math.max(...layers) < 95, String(layers));
   assert.match(css, /prefers-reduced-motion/);
+});
+
+test("every album line is 6 to 20 characters", () => {
+  for (const item of gallery.GALLERY) {
+    for (const line of [item.note, item.locked, ...item.monologue].filter(Boolean)) {
+      assert.ok([...line].length >= 6 && [...line].length <= 20, `${item.id}：${line}`);
+    }
+  }
 });
 
 test("the build copies every new file and the four new pictures", () => {

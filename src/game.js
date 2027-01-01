@@ -2578,6 +2578,8 @@ function refuse() {
 
 function bind() {
   const on = (id, handler) => $(id).addEventListener("click", handler);
+  // 切到后台时浏览器会把片子停掉，回来接着放。
+  document.addEventListener("visibilitychange", () => !document.hidden && onStage?.start());
   on("btn-enter", () => {
     localStorage.setItem("jy-adult-until", String(Date.now() + ADULT_DAYS * 864e5));
     sfx.click();
@@ -2723,6 +2725,7 @@ function debugApi() {
     forceCurtain: () => maybeCurtain(true),
     forcePopup: () => maybePopup(true),
     forceEnd: endGame,
+    pose: setPortrait,
     forceFirst: () => run(offerFirst),
     forceGift: giveStone,
     forceAllIn: () => run(() => maybeAllIn(true)),

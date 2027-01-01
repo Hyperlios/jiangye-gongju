@@ -2,8 +2,9 @@ import { formatYuan } from "../bill.js";
 import { GALLERY, nextUnlock } from "../gallery.js";
 import { HUB_LINES } from "../hublines.js";
 import { button, h, put, icon } from "./dom.js";
+import { openLook } from "./look.js";
 
-/** 绛夜私密相册：七张，累计交够自己亮，等不及就买断。 */
+/** 绛夜私密相册：十一张，累计交够自己亮，等不及就买断。 */
 export function mountGallery(body, ctx) {
   const { economy, dialogs, sfx } = ctx;
   const line = h("p", { class: "room-line", "aria-live": "polite" }, HUB_LINES.gallery);
@@ -25,23 +26,15 @@ export function mountGallery(body, ctx) {
       set.disabled = on;
     };
     label();
-    dialogs.note(item.title, [
-      h("div", { class: "look" },
-        h("img", { src: item.src, alt: `绛夜：${item.title}` }),
-        h("div", { class: "look-text" },
-          h("h3", {}, item.title),
-          item.monologue.map((text, i) => h("p", { style: `--i:${i}` }, text)),
-          h("p", { class: "slip-after" }, item.note),
-          set)),
-    ], { kind: "look-slip" });
+    openLook(item, { dialogs, foot: set });
   }
 
   async function open(item) {
     if (economy.state.unlockedGallery.includes(item.id)) return look(item);
-    if (economy.balance < item.price) return dialogs.guide({ line: `${HUB_LINES.locked}买断要 ${formatYuan(item.price)}，你没这么多。` });
+    if (economy.balance < item.price) return dialogs.guide({ line: `${item.locked}买断要 ${formatYuan(item.price)}，你没这么多。` });
     const yes = await dialogs.bill({
       title: "相册买断",
-      line: "等不及就拿钱开。一次付清，以后随便看。",
+      line: `${item.locked}等不及就一次付清。`,
       reason: `《${item.title}》`,
       amount: item.price,
       yes: "买断",
@@ -60,12 +53,13 @@ export function mountGallery(body, ctx) {
     meter.style.transform = `scaleX(${next ? next.rate : 1})`;
     goal.textContent = next
       ? `累计已交 ${formatYuan(totalTribute)}，再交 ${formatYuan(next.left)} 点亮《${next.item.title}》`
-      : "七张全亮。再往后，没有了。";
+      : "全亮了。再往后，没有了。";
     put(grid, ...GALLERY.map((item, i) => {
       const lit = unlockedGallery.includes(item.id);
       return h("button", { class: `plate ${lit ? "lit" : "shut"}`, type: "button", onclick: () => open(item), "aria-label": lit ? `看大图：${item.title}` : `未解锁：累计交 ${formatYuan(item.need)} 或 ${formatYuan(item.price)} 买断` },
-        h("img", { src: item.src, alt: "", loading: "lazy", style: `object-position:${item.focus}` }),
-        h("small", { class: "plate-no num" }, `${i + 1}/7`),
+        h("img", { src: item.src, alt: "", loading: "lazy" }),
+        h("small", { class: "plate-no num" }, `${i + 1}/${GALLERY.length}`),
+        item.video ? h("i", { class: "live-tag" }, "LIVE") : null,
         lit
           ? h("span", { class: "plate-foot" }, h("strong", {}, item.title), snapImage === item.id ? h("em", {}, "首页在挂") : null)
           : h("span", { class: "plate-lock" }, icon("lock"),

@@ -414,6 +414,27 @@ button:focus-visible {
   pointer-events: none;
 }
 
+/* 循环短片盖在静图上面，不透明，出现和消失都是一下，不做过渡。边缘靠外面容器的遮罩羽化。 */
+.clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.clip.on {
+  opacity: 1;
+}
+
+/* 闲坐那支和静图是同一个构图，取景点跟静图一致，换上去看不出来 */
+.rig .clip[data-kind="idle"] {
+  object-position: 50% 0;
+}
+
 .mood .talk,
 .mood .blink {
   opacity: 0;
@@ -621,7 +642,8 @@ body:has(:is(.layer, .popup, .pool):not([hidden])) .portrait .tilt {
   filter: brightness(0.42) saturate(0.85);
 }
 
-.portrait .mood img {
+.portrait .mood img,
+.portrait .clip[data-kind="idle"] {
   object-position: 46% 0;
 }
 
@@ -2917,8 +2939,14 @@ body:has(#play:not([hidden])) .escape {
     background: linear-gradient(180deg, rgba(11, 4, 6, 0.1) 30%, rgba(11, 4, 6, 0.8) 78%, #16060b);
   }
 
-  .portrait .mood img {
+  .portrait .mood img,
+  .portrait .clip[data-kind="idle"] {
     object-position: 50% 9%;
+  }
+
+  /* 立绘区只有窄窄一条，这支的脸偏高，少裁一点顶 */
+  .portrait .clip[data-kind="win"] {
+    object-position: center 6%;
   }
 
   .speech {

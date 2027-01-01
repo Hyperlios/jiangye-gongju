@@ -146,17 +146,23 @@ test("a debt needs the exact phrase, adds 20% and is repaid by hand", () => {
 });
 
 test("the album lights up by total and can be bought outright", () => {
-  assert.equal(GALLERY.length, 7);
-  assert.equal(GALLERY.filter(({ src }) => src.startsWith("assets/gallery/")).length, 4);
+  assert.equal(GALLERY.length, 11);
+  assert.equal(GALLERY.filter(({ src }) => src.startsWith("assets/gallery/")).length, 8);
   for (const item of GALLERY) {
     assert.ok(existsSync(new URL(`../${item.src}`, import.meta.url)), item.src);
     assert.ok(item.monologue.length >= 2, item.id);
+    assert.equal(Boolean(item.locked), item.need > 0, `${item.id} 没点亮时要有一句挡人的话`);
   }
-  assert.deepEqual([...new Set(GALLERY.map(({ need }) => need))], [0, 200, 500, 1000, 2000, 3500]);
+  const ladder = GALLERY.map(({ need }) => need);
+  assert.deepEqual(ladder, [...ladder].sort((a, b) => a - b), "按门槛从低到高排");
+  for (const item of GALLERY) assert.ok(item.price < item.need || item.need === 0, item.id);
+  assert.deepEqual([...new Set(GALLERY.map(({ need }) => need))], [0, 200, 500, 800, 1000, 1500, 2000, 3500, 5000, 8000]);
   assert.deepEqual(earnedBy(199), ["heels", "idle"]);
-  assert.equal(earnedBy(3500).length, 7);
+  assert.equal(earnedBy(3500).length, 9);
+  assert.equal(earnedBy(8000).length, 11);
   assert.equal(nextUnlock(150, earnedBy(150)).left, 50);
-  assert.equal(nextUnlock(3500, earnedBy(3500)), null);
+  assert.equal(nextUnlock(3500, earnedBy(3500)).item.id, "blackcard");
+  assert.equal(nextUnlock(8000, earnedBy(8000)), null);
 
   const { eco } = setup();
   const event = eco.charge({ amount: 200, reason: "够了" });

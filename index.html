@@ -51,6 +51,7 @@
 
       <div class="hub-hero">
         <div class="hub-art" id="hub-art" aria-hidden="true"></div>
+        <button id="btn-live" class="btn quiet live-toggle" type="button" aria-pressed="true">动态立绘 开</button>
         <div class="hub-main">
           <h1>绛夜贡局</h1>
           <p class="hub-line" id="hub-line" aria-hidden="true"></p>
@@ -67,8 +68,11 @@
             <button class="btn" type="button" data-go="work">赚点低保</button>
           </div>
         </div>
-        <button class="snap-card" type="button" data-go="gallery" aria-label="Jiangye Snap，打开私密相册">
-          <img id="snap-art" src="assets/gallery/gallery-snap-heels.jpg" alt="" />
+        <button class="snap-card" id="btn-snap" type="button" aria-label="Jiangye Snap，看大图">
+          <span class="snap-frame" id="snap-frame">
+            <img id="snap-art" src="assets/gallery/gallery-snap-heels.jpg" alt="" />
+            <i class="live-tag">LIVE</i>
+          </span>
           <b>Jiangye Snap</b>
           <small id="snap-name">沙发上的九点半</small>
         </button>

@@ -14,6 +14,8 @@
 
 2027-01 的 Item 88：升格为大厅（Phase 1）。Levon 拍板：风格守住黑金冷血御姐，不做粉紫可爱风；首批新游戏是 RUSH、猜心、大富翁；后端选 Cloudflare 全家桶，先只做骨架，不做真实充值。
 
+2027-01-02 的 Item 90：接入 4 支 Grok 循环短片和 4 张新相册图。大厅、标题页、对局、结算的立绘默认是短片，放不了就退回三层静图。
+
 大厅的约定：
 
 - **账户**：`src/economy.js` 是唯一的全站账本，存在 `localStorage`。新模块扣款走 `charge`，确认过的一定成功，可以透支；开一局新游戏要求余额为正，大富翁至少 ¥18。报销和相册买断要求余额够付。
@@ -40,6 +42,8 @@
 - **屈辱勾选声明**：默认不勾，不勾就按不下确认。誓言 16–20 句，洗牌抽取，一轮内不重样（`PLEDGES`）。确认按钮的文案随累计和透支变化。
 - **突脸**：`src/stage.js`。瞬闪约 1 秒自动退回；锁定要玩家亲手点。突脸在单独的最高层，出现时会清掉飘字。每种突脸有自己的底图和焦段（`FLASHES` 的 `shot`，对脸的位置在 `styles.css` 的 `[data-shot]`），换立绘要在宽屏和手机上重新对。
 - **会动的立绘**：标题页、对局、移动端立绘区都是 `base` / `blink` / `talk` 三层同尺寸图片叠在一起，只改透明度，从不换 `src`。这只限同一个姿势；换姿势是压暗、硬切、再亮起，共 80–110 毫秒（`createCut`）。**姿势之间不能做透明度过渡**，否则会叠出两张脸、四只眼。眨眼每 2.6–5.4 秒一次，约两成是双眨；打字时嘴在 `talk` 和 `base` 之间切，遇到标点和打完字就合上；眨眼时嘴让位。呼吸和倾斜在 `src/stage.js` 与 `styles.css`，系统开了「减少动态效果」就停。iOS 的陀螺仪要弹权限框，这里不弹，用触摸代替。
+- **动态立绘**：`src/live.js` 管开关和播放，`src/stage.js` 管什么时候露出来。短片不透明地盖在静图上，同一时刻最多露一支；换姿势照样走 `createCut` 的闪切，短片也**不能加透明度过渡**。闲坐那支的首帧和静图对得上，直接换；逼近、赢了两支裁得更窄，静图换短片时也走一次闪切（`refresh`）。短片露着的时候没有对口型，这是取舍。开关在大厅立绘右上角，存在 `jy-live`；系统开了「减少动态效果」、浏览器拒绝播放、文件加载失败，都落回会眨眼的静图，不报错。
+- **短片素材**：用 `scripts/transcode.sh <原片目录>` 压。idle 和 snap 的原片首尾对不上，做成正放接倒放；tease 和 win 本来就接得上，只掐掉边上几帧。换素材先看首尾帧。
 - **斩断退路**：每局问一次要不要把退出键交给她。交了，顶栏「离开」变成锁死的「已没收」，点了只会被嘲讽；不敢交，收一笔怂包费。右上角的「紧急离席」（`#btn-escape`）任何时候都能点，直接回标题页，不收钱。**这个出口不能删，也不能被遮住。** 它和任何弹窗按钮都不能重叠。
 - **十秒来电**：中后盘每局一次，双模式。横幅底边钉在棋盘上沿，只往上长，不占棋盘。有别的弹窗开着时倒计时暂停。超时是突脸加一张翻倍的划款单，再记一次拉黑警告；钱仍然要玩家自己确认。
 - **滑坡台词**：余额高于 70%、20–70%、低于 20% 或透支，各有一组台词，跨档时马上说，之后闲聊里偶尔再冒出来。
@@ -86,9 +90,10 @@ npm start       # 在 http://127.0.0.1:4173 启动本地服务器
 - 大厅：`src/hub.js`；台词 `src/hublines.js`；各模块界面 `src/views/`
 - 全站账户 `src/economy.js`，报销单 `src/reimburse.js`，相册 `src/gallery.js`，新游戏规则 `src/games/`（都不碰页面，可单独测试）
 - 后端适配器：`src/api.js`；后端骨架：`cloudflare/`（部署步骤在 `README.md`）
-- 相册图：`assets/gallery/` 4 张，另外 3 张直接用主立绘
+- 相册图：`assets/gallery/` 8 张，另外 3 张直接用主立绘；门槛和买断价在 `src/gallery.js`，卡片统一 `object-position: center 15%`
+- 循环短片：`assets/video/` 4 支，去了音轨
 - 立绘：`assets/host-idle.jpg`、`assets/host-tease.jpg`、`assets/host-win.jpg`（`host-caught.jpg` 已停用，文件还在仓库，不加载也不进构建）；idle、tease、win 各有 `-blink`、`-talk` 两张差分，尺寸都是 864×1152，像素对齐，换图必须三张一起换
-- 测试：`tests/othello.test.js`（黑白棋、账目、禁词）、`tests/gomoku.test.js`（五子棋）、`tests/humiliation.test.js`（勾选声明、突脸、送死）、`tests/hooks.test.js`（立绘差分、退出键、来电、滑坡、至高档配平）、`tests/gate.test.js`（台词门控、誓言和手打、报销拒付、姿势切换、离席键布局）、`tests/economy.test.js`（全站账户、相册、适配器）、`tests/games.test.js`（报销大厅和三款新游戏）、`tests/worker.test.js`（建表和接口，用 `node:sqlite` 模拟 D1）、`tests/copy.test.js`（新增文案禁词、层级、构建清单）
+- 测试：`tests/othello.test.js`（黑白棋、账目、禁词）、`tests/gomoku.test.js`（五子棋）、`tests/humiliation.test.js`（勾选声明、突脸、送死）、`tests/hooks.test.js`（立绘差分、退出键、来电、滑坡、至高档配平）、`tests/gate.test.js`（台词门控、誓言和手打、报销拒付、姿势切换、离席键布局）、`tests/economy.test.js`（全站账户、相册、适配器）、`tests/games.test.js`（报销大厅和三款新游戏）、`tests/worker.test.js`（建表和接口，用 `node:sqlite` 模拟 D1）、`tests/copy.test.js`（新增文案禁词、层级、构建清单）、`tests/live.test.js`（短片和新图、构建产物、动态立绘的开关与降级）
 - 构建和本地服务脚本：`scripts/build.js`、`scripts/serve.js`
 
 ## 改台词的规矩

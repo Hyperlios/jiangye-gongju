@@ -1,10 +1,12 @@
 import { formatYuan, rankFor } from "./bill.js";
 import { galleryItem } from "./gallery.js";
 import { CARDS, HUB_LINES, TABS } from "./hublines.js";
+import { live, mountLoop } from "./live.js";
 import { createTypewriter } from "./stage.js";
 import { createDialogs, createSheet } from "./views/dialogs.js";
-import { any, h, put, icon, pause } from "./views/dom.js";
+import { any, button, h, put, icon, pause } from "./views/dom.js";
 import { mountGallery } from "./views/gallery.js";
+import { openLook } from "./views/look.js";
 import { mountMindgame } from "./views/mindgame.js";
 import { mountMonopoly } from "./views/monopoly.js";
 import { mountReimburse } from "./views/reimburse.js";
@@ -35,6 +37,8 @@ export function hubLine({ balance, debt }, returning, pick = any) {
   return pick(returning ? HUB_LINES.returning : HUB_LINES.first);
 }
 
+const snapItem = (state) => galleryItem(state.snapImage) ?? galleryItem("heels");
+
 /** 余额胶囊：正的暗金，透支深红，写法一样。 */
 const purseText = (balance) => (balance < 0 ? `透支 ${formatYuan(-balance)}` : formatYuan(balance));
 
@@ -51,6 +55,8 @@ export function createHub({ economy, api, sfx, returning, show, chess, voice = (
   const sheet = createSheet($("hub-dialog"), $("hub-slip"));
   const dialogs = createDialogs({ sheet, economy, api, sfx, go, toast });
   let unmount = null;
+  let unsnap = null;
+  let snapOn = "";
   let visit = 0;
   let tab = "all";
   let toastTimer = 0;
@@ -96,6 +102,23 @@ export function createHub({ economy, api, sfx, returning, show, chess, voice = (
     body.replaceChildren();
     sheet.close();
     dropFace();
+    snapClip(null);
+  }
+
+  /** 首页那张拍立得：有动态版就循环放，离开大厅就停。 */
+  function snapClip(item) {
+    const src = item?.video ?? "";
+    if (src === snapOn) return;
+    snapOn = src;
+    unsnap?.();
+    unsnap = src ? mountLoop($("snap-frame"), { src, poster: item.src }) : null;
+  }
+
+  function paintLive() {
+    $("btn-live").textContent = `动态立绘 ${live.on ? "开" : "关"}`;
+    $("btn-live").setAttribute("aria-pressed", String(live.on));
+    $("btn-live").disabled = live.barred;
+    document.documentElement.classList.toggle("still", !live.on);
   }
 
   function enter(id) {
@@ -164,10 +187,11 @@ export function createHub({ economy, api, sfx, returning, show, chess, voice = (
     $("hub-debt").textContent = state.debt ? `欠 ${formatYuan(state.debt)}` : "没有欠债";
     $("hub-debt").classList.toggle("red", state.debt > 0);
     $("hub-record").textContent = state.rounds ? `${state.rounds} 局 ${state.wins} 胜` : "一局没开";
-    const snap = galleryItem(state.snapImage) ?? galleryItem("heels");
+    const snap = snapItem(state);
     const art = $("snap-art");
     if (!art.src.endsWith(snap.src)) art.src = snap.src;
-    art.style.objectPosition = snap.focus;
+    $("snap-frame").classList.toggle("has-live", Boolean(snap.video));
+    if (!hub.hidden) snapClip(snap);
     $("snap-name").textContent = snap.title;
     grid.querySelector('[data-go="checkin"]')?.classList.toggle("fresh", economy.canCheckin());
   }
@@ -199,6 +223,16 @@ export function createHub({ economy, api, sfx, returning, show, chess, voice = (
       if (target) go(target.dataset.go);
     });
   }
+  $("btn-snap").addEventListener("click", () => {
+    sfx.click();
+    openLook(snapItem(economy.state), { dialogs, foot: button("去翻相册", () => go("gallery"), "solid") });
+  });
+  $("btn-live").addEventListener("click", () => {
+    sfx.click();
+    live.set(!live.on);
+  });
+  live.watch(paintLive);
+  paintLive();
   $("btn-play-now").addEventListener("click", () => {
     sfx.click();
     $("hub-tabs").querySelector('[data-tab="game"]').click();
