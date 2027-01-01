@@ -281,6 +281,20 @@ export function createAudio(isOn) {
         }
       }
     },
+    /** RUSH 的低频心跳，一重一轻。越往后越沉。 */
+    heartbeat: guard((intensity = 0) => {
+      const level = 0.16 + 0.14 * Math.min(1, Math.max(0, intensity));
+      tone({ freq: 62, to: 38, dur: 0.2, gain: level, attack: 0.006, send: 0.1 });
+      tone({ freq: 54, to: 34, at: 0.19, dur: 0.24, gain: level * 0.7, attack: 0.006, send: 0.1 });
+    }),
+    /** 骰子在桌面上磕几下，最后一下最实。 */
+    dice: guard(() => {
+      [0, 0.1, 0.22, 0.36, 0.52, 0.7].forEach((at, i, all) => {
+        const last = i === all.length - 1;
+        hiss({ at, dur: 0.035, gain: last ? 0.16 : 0.09, freq: 2600 - i * 210, q: 2.4, send: 0.2 });
+        tone({ freq: last ? 190 : 330 - i * 18, to: 120, at, dur: 0.06, gain: last ? 0.13 : 0.05, type: "triangle", send: 0.15 });
+      });
+    }),
     /** 静音开关切换后调用：立刻掐掉所有正在响的尾音。 */
     sync() {
       if (!ctx) return;

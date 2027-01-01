@@ -27,6 +27,28 @@ const required = [
   "assets/host-win-blink.jpg",
   "assets/host-win-talk.jpg",
   "favicon.svg",
+  "hub.css",
+  "src/api.js",
+  "src/economy.js",
+  "src/gallery.js",
+  "src/games/mindgame.js",
+  "src/games/monopoly.js",
+  "src/games/rush.js",
+  "src/hub.js",
+  "src/hublines.js",
+  "src/reimburse.js",
+  "src/views/dialogs.js",
+  "src/views/dom.js",
+  "src/views/gallery.js",
+  "src/views/mindgame.js",
+  "src/views/monopoly.js",
+  "src/views/reimburse.js",
+  "src/views/report.js",
+  "src/views/rush.js",
+  "assets/gallery/gallery-closeup-gaze.jpg",
+  "assets/gallery/gallery-luxury-shopping.jpg",
+  "assets/gallery/gallery-night-window.jpg",
+  "assets/gallery/gallery-snap-heels.jpg",
 ];
 
 for (const file of required) {
@@ -37,7 +59,7 @@ for (const file of required) {
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
-for (const file of ["index.html", "styles.css", "favicon.svg", "src", "assets"]) {
+for (const file of ["index.html", "styles.css", "hub.css", "favicon.svg", "src", "assets"]) {
   cpSync(join(root, file), join(outDir, file), { recursive: true });
 }
 

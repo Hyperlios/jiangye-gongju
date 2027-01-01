@@ -8,6 +8,7 @@
     <title>绛夜贡局</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="hub.css" />
   </head>
   <body>
     <section id="gate" class="screen door">
@@ -34,10 +35,67 @@
       </div>
     </section>
 
+    <section id="hub" class="screen hub" hidden>
+      <header class="hub-top">
+        <div class="hub-brand">
+          <b>绛夜贡局</b>
+          <span class="purse"><small>余额</small><b class="num" data-purse>¥500</b></span>
+          <em data-hub-rank>路人</em>
+        </div>
+        <nav class="hub-nav" aria-label="大厅工具">
+          <button id="btn-sound-hub" class="btn quiet" type="button">声音 开</button>
+          <button class="btn quiet" type="button" data-go="ledger">账本流水</button>
+          <button class="btn quiet" type="button" data-go="rules">规矩</button>
+        </nav>
+      </header>
+
+      <div class="hub-hero">
+        <div class="hub-art" id="hub-art" aria-hidden="true"></div>
+        <div class="hub-main">
+          <h1>绛夜贡局</h1>
+          <p class="hub-line" id="hub-line" aria-hidden="true"></p>
+          <p class="sr-only" id="hub-live"></p>
+          <div class="hub-stats">
+            <p><span>累计已交出</span><b class="num" id="hub-total">¥0</b><em data-hub-rank>路人</em></p>
+            <p class="purse"><span>当前余额</span><b class="num" data-purse>¥500</b><em id="hub-debt">没有欠债</em></p>
+            <p><span>今日交出</span><b class="num" id="hub-today">¥0</b><em>过了零点清零</em></p>
+            <button type="button" data-go="board"><span>本地战绩</span><b id="hub-record">一局没开</b><em>看榜单</em></button>
+          </div>
+          <div class="hub-quick">
+            <button class="btn solid" id="btn-play-now" type="button">开一局</button>
+            <button class="btn" type="button" data-go="reimburse">去报销</button>
+            <button class="btn" type="button" data-go="work">赚点低保</button>
+          </div>
+        </div>
+        <button class="snap-card" type="button" data-go="gallery" aria-label="Jiangye Snap，打开私密相册">
+          <img id="snap-art" src="assets/gallery/gallery-snap-heels.jpg" alt="" />
+          <b>Jiangye Snap</b>
+          <small id="snap-name">沙发上的九点半</small>
+        </button>
+      </div>
+
+      <div class="hub-tabs" id="hub-tabs" role="group" aria-label="按类别看"></div>
+      <div class="hub-grid" id="hub-grid"></div>
+    </section>
+
+    <section id="room" class="screen room" hidden>
+      <header class="room-top">
+        <button class="btn quiet" type="button" data-go="hub">回大厅</button>
+        <h1 id="room-title"></h1>
+      </header>
+      <p class="room-purse">
+        <span class="purse"><small>余额</small><b class="num" data-purse>¥500</b></span>
+        <span><small>今日交出</small><b class="num" id="room-today">¥0</b></span>
+        <em data-hub-rank>路人</em>
+      </p>
+      <div class="room-body" id="room-body"></div>
+    </section>
+
     <section id="title" class="screen title" hidden>
       <div class="title-art" id="title-art" aria-hidden="true"></div>
       <div class="title-main">
         <header class="title-top">
+          <button id="btn-hub" class="btn quiet" type="button">回大厅</button>
           <button id="btn-howto" class="btn quiet" type="button">规矩</button>
           <button id="btn-sound" class="btn quiet" type="button">声音 开</button>
         </header>
@@ -211,6 +269,7 @@
         <div class="result-actions">
           <button id="btn-again" class="btn solid" type="button">续借额度 · 再来一局</button>
           <button id="btn-title" class="btn" type="button">离开</button>
+          <button id="btn-hub-result" class="btn" type="button">回大厅</button>
         </div>
       </div>
     </section>
@@ -370,6 +429,16 @@
       </div>
 
       <button id="btn-escape" class="escape" type="button">紧急离席</button>
+
+      <div id="hub-dialog" class="layer hub-layer" role="dialog" aria-modal="true" aria-labelledby="hub-slip-title" hidden>
+        <div class="slip hub-slip" id="hub-slip" tabindex="-1"></div>
+      </div>
+      <div id="hub-flash" class="hub-flash" aria-live="assertive" hidden>
+        <img id="hub-flash-art" src="assets/host-tease.jpg" alt="" />
+        <p id="hub-flash-line"></p>
+      </div>
+      <p id="hub-toast" class="hub-toast" role="status" hidden></p>
+      <button id="room-escape" class="escape room-escape" type="button">紧急离席</button>
 
       <div id="flash" class="flash" aria-live="assertive" hidden>
         <div class="flash-art">

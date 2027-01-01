@@ -358,7 +358,9 @@ const BLACKLIST = [
 test("the full blacklist is absent everywhere except the age gate", () => {
   assert.ok(gate.includes("虚拟点数"));
   const banned = new RegExp(BLACKLIST.join("|"), "g");
-  const sources = readdirSync(new URL("../src/", import.meta.url)).map((file) => `src/${file}`);
+  const sources = readdirSync(new URL("../src/", import.meta.url), { recursive: true })
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => `src/${file}`);
   const texts = [["index.html", page.replace(gate, "")], ...[...sources, "styles.css"].map((file) => [file, read(file)])];
   for (const [file, text] of texts) assert.deepEqual(text.match(banned) ?? [], [], file);
 });

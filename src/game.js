@@ -24,6 +24,9 @@ import {
 } from "./ai.js";
 import * as gomoku from "./gomoku.js";
 import { createAudio } from "./audio.js";
+import { createEconomy } from "./economy.js";
+import { createApi, autoSync } from "./api.js";
+import { createHub } from "./hub.js";
 import {
   BIG_FLIP,
   FLIP_FEE,
@@ -254,9 +257,16 @@ const store = {
 
 const sfx = createAudio(() => store.sound);
 
+/** 全站共用的钱包。老玩家已经交出去的总数照样认。 */
+store.migrate();
+const economy = createEconomy({ storage: localStorage, seedTotal: store.tribute });
+const api = createApi({ economy, storage: localStorage });
+autoSync(api, economy);
+
 /** 三处立绘各有一套叠图，只有露面的那一套在眨眼、说话。 */
 preload(Object.values(SPRITES).flatMap((set) => Object.values(set)));
 const stages = {
+  hub: createStage($("hub-art"), ["idle"]),
   title: createStage($("title-art"), ["idle"]),
   play: createStage(ui.portrait, ["idle", "tease", "caught", "win"]),
   result: createStage($("result-art"), ["win", "idle"]),
@@ -265,6 +275,20 @@ let onStage = null;
 const tilt = createTilt(() => onStage);
 const typewriter = createTypewriter($("line"), $("line-live"), (on) => stages.play.voice(on));
 const titleWriter = createTypewriter($("title-line"), $("title-live"), (on) => stages.title.voice(on));
+
+/** 大厅和它的六个房间。棋局还在原来的页面里。 */
+const hub = createHub({
+  economy,
+  api,
+  sfx,
+  returning: () => isReturning(store.visits),
+  show,
+  chess(mode) {
+    store.mode = mode;
+    goTitle();
+  },
+  voice: (on) => stages.hub.voice(on),
+});
 
 let game = null;
 /** 上一局是不是输的：回头再坐下，她要拿这个说事。 */
@@ -286,10 +310,10 @@ let lineHoldUntil = 0;
 /* ---------- 画面与台词 ---------- */
 
 function show(screen) {
-  for (const el of [ui.gate, ui.leave, ui.title, ui.play, ui.result]) {
+  for (const el of [ui.gate, ui.leave, $("hub"), $("room"), ui.title, ui.play, ui.result]) {
     el.hidden = el !== screen;
   }
-  onStage = screen === ui.title ? stages.title : screen === ui.play ? stages.play : screen === ui.result ? stages.result : null;
+  onStage = screen === $("hub") ? stages.hub : screen === ui.title ? stages.title : screen === ui.play ? stages.play : screen === ui.result ? stages.result : null;
   Object.values(stages).forEach((stage) => (stage === onStage ? stage.start() : stage.stop()));
   tilt.paint();
   window.scrollTo(0, 0);
@@ -575,6 +599,7 @@ function renderTop() {
   const sound = `声音 ${store.sound ? "开" : "关"}`;
   ui.soundBtn.textContent = sound;
   ui.soundPlayBtn.textContent = sound;
+  $("btn-sound-hub").textContent = sound;
   if (!game) return;
   const locked = quitAction({ state: game.exitKey, over: game.over }) === "sneer";
   ui.quitBtn.textContent = locked ? "已没收" : "离开";
@@ -772,11 +797,10 @@ function hidePush() {
   $("bank-push").hidden = true;
 }
 
-/** 手机上每划一笔，顶栏下展开一条动账提醒，两秒多自己收。负号和 ¥ 用不断行符粘住。 */
-function bankPush(lines, amount) {
+/** 手机上每动一笔账，顶栏下展开一条提醒，两秒多自己收。负号和 ¥ 用不断行符粘住。 */
+function showPush(text, balance) {
   if (!window.matchMedia("(max-width: 768px)").matches) return;
-  const what = lines.length > 1 ? `${lines[0].reason}等 ${lines.length} 笔` : lines[0].reason;
-  $("bank-push-text").textContent = `已支出 ${formatYuan(amount)} · ${what} · 余额 ${formatYuan(game.account.balance).replace(/^(\D)(?=¥)/, "$1\u2060")}`;
+  $("bank-push-text").textContent = `${text} · 余额\u00a0${formatYuan(balance).replace(/^(\D)(?=¥)/, "$1\u2060")}`;
   $("bank-push").hidden = false;
   replay($("bank-push"), "in");
   sfx.push();
@@ -784,6 +808,25 @@ function bankPush(lines, amount) {
   clearTimeout(pushTimer);
   pushTimer = setTimeout(hidePush, 2400);
 }
+
+/** 棋局里划的钱，余额报的是这一局的额度。 */
+function bankPush(lines, amount) {
+  const what = lines.length > 1 ? `${lines[0].reason}等 ${lines.length} 笔` : lines[0].reason;
+  showPush(`已支出 ${formatYuan(amount)} · ${what}`, game.account.balance);
+}
+
+/** 全站只有这一处把交出去的钱记进档案。棋局自己弹提醒，别的房间在这里弹。 */
+economy.on((event) => {
+  if (event.type === "charge") {
+    store.tribute += event.amount;
+    store.night += event.amount;
+    renderTop();
+  }
+  if (event.source === "gomoku" || event.source === "othello") return;
+  if (event.type === "charge") showPush(`已支出 ${formatYuan(event.amount)} · ${event.reason}`, economy.balance);
+  if (event.type === "repay") showPush(`已还款 ${formatYuan(event.amount)}`, economy.balance);
+  if (event.type === "credit") showPush(`已入账 ${formatYuan(event.amount)} · ${event.reason}`, economy.balance);
+});
 
 /** 记一笔账。押过生活费以后，底价全部翻倍。 */
 const charge = (kind, options = {}) =>
@@ -798,8 +841,12 @@ function deduct(lines, yielded = false) {
   const wasOverdrawn = accountState(game.account).overdrawn;
   const amount = pay(game.account, lines, { yielded });
   if (!amount) return 0;
-  store.tribute += amount;
-  store.night += amount;
+  economy.charge({
+    amount,
+    reason: lines.length > 1 ? `${lines[0].reason}等 ${lines.length} 笔` : lines[0].reason,
+    source: game.mode,
+    overdraft: false,
+  });
   game.lastAsk = game.hostMoves;
   sfx.confirm();
   sfx.drain(amount);
@@ -2375,6 +2422,7 @@ function showClearing({ black, white, won, drawn }) {
   $("drained-note").textContent = pick("blocked");
   ui.result.classList.toggle("empty", bill.empty);
   store.round += 1;
+  economy.finishRound(won);
   renderTop();
   show(ui.result);
   sfx.finale(bill.empty);
@@ -2420,6 +2468,26 @@ async function beginMatch(diffId, again = false) {
   }
   await hostTurn();
 }
+
+/** 回大厅。没下完的棋直接作废，不收钱。 */
+function goHub() {
+  cancelPending();
+  tick += 1;
+  game = null;
+  setPortrait("idle");
+  renderTop();
+  hub.open();
+}
+
+/** 钱包空了先让玩家挑：去挣、去借，还是只拿这一局的额度玩。 */
+async function sitDown(diffId, again = false) {
+  if (economy.balance <= 0 && !(await hub.dialogs.guide({ session: true }))) return;
+  beginMatch(diffId, again);
+}
+
+/** 门禁答过一次，这台设备记 180 天。 */
+const ADULT_DAYS = 180;
+const isAdult = () => Number(localStorage.getItem("jy-adult-until") || 0) > Date.now();
 
 function goTitle() {
   cancelPending();
@@ -2511,14 +2579,14 @@ function refuse() {
 function bind() {
   const on = (id, handler) => $(id).addEventListener("click", handler);
   on("btn-enter", () => {
-    sessionStorage.setItem("jy-adult", "1");
+    localStorage.setItem("jy-adult-until", String(Date.now() + ADULT_DAYS * 864e5));
     sfx.click();
-    goTitle();
+    goHub();
   });
   on("btn-leave", () => show(ui.leave));
   on("btn-back-gate", () => show(ui.gate));
   document.querySelectorAll("[data-diff]").forEach((el) => {
-    el.addEventListener("click", () => beginMatch(el.dataset.diff));
+    el.addEventListener("click", () => sitDown(el.dataset.diff));
   });
   ui.modeBtns.forEach((el) => {
     el.addEventListener("click", () => {
@@ -2537,13 +2605,16 @@ function bind() {
   });
   ui.soundBtn.addEventListener("click", toggleSound);
   ui.soundPlayBtn.addEventListener("click", toggleSound);
+  on("btn-sound-hub", toggleSound);
+  on("btn-hub", goHub);
+  on("btn-hub-result", goHub);
   ui.objectBtn.addEventListener("click", catchHer);
   ui.rejectBtn.addEventListener("click", refuse);
   ui.skipBtn.addEventListener("click", () => {
     typewriter.finish();
     if (game && game.busy) game.skipWait = true;
   });
-  const again = () => beginMatch(game ? game.diff.id : "normal", true);
+  const again = () => sitDown(game ? game.diff.id : "normal", true);
   ui.restartBtn.addEventListener("click", again);
   on("btn-again", again);
   on("btn-quit", askQuit);
@@ -2733,11 +2804,10 @@ function debugApi() {
 }
 
 function boot() {
-  store.migrate();
   bind();
   setMode(store.mode);
-  if (sessionStorage.getItem("jy-adult") === "1") {
-    goTitle();
+  if (isAdult()) {
+    goHub();
   } else {
     renderTop();
     show(ui.gate);

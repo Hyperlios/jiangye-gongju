@@ -2,7 +2,7 @@
 
 ## 这是什么
 
-《绛夜贡局》是一个原创简体中文网页游戏，有五子棋（11×11，默认主推）和黑白棋（8×8）两种模式。玩家执白，绛夜执黑。参考作品是 yotogi-chan 的黑白棋游戏：https://yotogi-chan.itch.io/yuzu-othello
+《绛夜贡局》是一个原创简体中文网页游戏，首页是「绛夜大厅」，里面有五款游戏、报销大厅和私密相册，共用一个账户。最早的两款是五子棋（11×11，默认主推）和黑白棋（8×8），玩家执白，绛夜执黑。参考作品是 yotogi-chan 的黑白棋游戏：https://yotogi-chan.itch.io/yuzu-othello
 
 现在的方向是「冷血御姐 Findom + 亲手确认转账与余额抽血」，由 Levon 拍板（Item 73）。绛夜话少、冷、不解释，只管收钱；玩家每一笔都要自己按下去。
 
@@ -12,7 +12,19 @@
 
 2026-12-29 的 Item 80：按盲评修硬伤 #2–#5。台词按真实棋面门控、开局一步付清、报销和拒付反杀、手打确认、扣款推送条、换姿势不再重影、突脸各有焦段。Levon 拍板这一轮不做的：破产拉黑真锁门、跨局连息欠债、刮刮卡、密码键盘。重开和跨局机制没有动过。
 
-核心机制：
+2027-01 的 Item 88：升格为大厅（Phase 1）。Levon 拍板：风格守住黑金冷血御姐，不做粉紫可爱风；首批新游戏是 RUSH、猜心、大富翁；后端选 Cloudflare 全家桶，先只做骨架，不做真实充值。
+
+大厅的约定：
+
+- **账户**：`src/economy.js` 是唯一的全站账本，存在 `localStorage`。新模块扣款走 `charge`，确认过的一定成功，可以透支；开一局新游戏要求余额为正，大富翁至少 ¥18。报销和相册买断要求余额够付。
+- **棋局和账户的关系**：棋局保留自己的单局余额和四档难度。`deduct` 每扣一笔，同步一笔到全站账本，全站余额扣到 0 为止，不会因为下棋变负。
+- **扣款确认**：新模块同样要玩家自己按。例外只有玩法本身写明的：RUSH 手贱和超时、大富翁来电超时、拒付罚款。
+- **猜心的「赌一把」**：当场收 ¥0，下一轮翻倍，只翻一轮。
+- **榜单**：没填 `API_BASE` 时，只有玩家自己那行是真的，其余是编的，界面上标着「本机」。
+- **后端**：以浏览器账本为准，服务器只做备份和榜单，累计上贡只增不减。库里只存令牌的 SHA-256。R2 绑了 `MEDIA`，还没有路由用它。
+- **层级**：`hub.css` 的 `z-index` 必须低于 95，那是「紧急离席」的层。`tests/copy.test.js` 会查。
+
+棋局核心机制：
 
 - **待确认划款单**：任何扣款都要玩家亲手按确认，不会自动扣。代码里只有 `src/game.js` 的 `deduct` 会动余额。小额先挂账，攒到关键节点一起弹；每局最多 6 张，加上终局清算最多 7 张（`src/bill.js` 的 `SLIP_CAP`、`slipRoom`）。至高档更密，中途最多 9 张（`PACE`）。
 - **三档报价**：听她的话下坏棋、抓错、关键失误时出现。最低一档必被打回，划掉变灰，只能往上选。
@@ -70,16 +82,20 @@ npm start       # 在 http://127.0.0.1:4173 启动本地服务器
 - 五子棋规则、棋型识别、AI：`src/gomoku.js`
 - 黑白棋规则：`src/othello.js`
 - AI：`src/ai.js`、`src/ai-worker.js`
-- 页面和样式：`index.html`、`styles.css`
+- 页面和样式：`index.html`、`styles.css`（棋局）、`hub.css`（大厅和新模块）
+- 大厅：`src/hub.js`；台词 `src/hublines.js`；各模块界面 `src/views/`
+- 全站账户 `src/economy.js`，报销单 `src/reimburse.js`，相册 `src/gallery.js`，新游戏规则 `src/games/`（都不碰页面，可单独测试）
+- 后端适配器：`src/api.js`；后端骨架：`cloudflare/`（部署步骤在 `README.md`）
+- 相册图：`assets/gallery/` 4 张，另外 3 张直接用主立绘
 - 立绘：`assets/host-idle.jpg`、`assets/host-tease.jpg`、`assets/host-win.jpg`（`host-caught.jpg` 已停用，文件还在仓库，不加载也不进构建）；idle、tease、win 各有 `-blink`、`-talk` 两张差分，尺寸都是 864×1152，像素对齐，换图必须三张一起换
-- 测试：`tests/othello.test.js`（黑白棋、账目、禁词）、`tests/gomoku.test.js`（五子棋）、`tests/humiliation.test.js`（勾选声明、突脸、送死）、`tests/hooks.test.js`（立绘差分、退出键、来电、滑坡、至高档配平）、`tests/gate.test.js`（台词门控、誓言和手打、报销拒付、姿势切换、离席键布局）
+- 测试：`tests/othello.test.js`（黑白棋、账目、禁词）、`tests/gomoku.test.js`（五子棋）、`tests/humiliation.test.js`（勾选声明、突脸、送死）、`tests/hooks.test.js`（立绘差分、退出键、来电、滑坡、至高档配平）、`tests/gate.test.js`（台词门控、誓言和手打、报销拒付、姿势切换、离席键布局）、`tests/economy.test.js`（全站账户、相册、适配器）、`tests/games.test.js`（报销大厅和三款新游戏）、`tests/worker.test.js`（建表和接口，用 `node:sqlite` 模拟 D1）、`tests/copy.test.js`（新增文案禁词、层级、构建清单）
 - 构建和本地服务脚本：`scripts/build.js`、`scripts/serve.js`
 
 ## 改台词的规矩
 
 - 真人口语，直接、刻薄，不客气，不解释自己，不复述棋盘。大多数台词要短，长的不超过 45 个字，不然移动端放不下。
 - 不写酒托会所词、自问自答抖机灵、甜宠撒娇、古风邪教词、局内法务词。
-- 禁词表在 `tests/othello.test.js`，`npm test` 会扫全部源码。只有 18+ 入口 `#gate` 可以写合规说明。
+- 禁词表在 `tests/othello.test.js`，`npm test` 会扫全部源码；大厅和新模块另有 `tests/copy.test.js` 分类扫一遍。只有 18+ 入口 `#gate` 可以写合规说明。
 - 说到连线、差几颗、翻几颗、你的棋路的句子，要在 `src/gate.js` 的 `WHEN` 里挂条件，棋面不成立就不能说。每个池子至少留一句不带条件的。
 - 台词不能和立绘矛盾：她一直在笑，也没有脱手套这类动作。
 - 不照搬参考作品的代码、角色、立绘、音乐、名称或原句。
@@ -105,3 +121,14 @@ npm start       # 在 http://127.0.0.1:4173 启动本地服务器
 | [WallSpagetti/pngtuberWeb](https://github.com/WallSpagetti/pngtuberWeb) | 无许可 | 网页 PNGTuber | 只看，不能用代码 |
 
 连打挣脱、滚动计费、确认单和三层差分立绘没有找到合适的开源实现。决定继续自研，没有复制代码，也没有加依赖。
+
+### 大厅和新游戏（2027-01）
+
+| 仓库 | 许可 | 情况 | 结论 |
+| --- | --- | --- | --- |
+| [scorpion921022/monopoly-javascript](https://github.com/scorpion921022/monopoly-javascript) | MIT | 原生 JS 大富翁，没有星 | 标准 40 格规则，和这里的 16 格不合，不引入 |
+| [magguer/imperio-urbano](https://github.com/magguer/imperio-urbano) | 无许可 | 大富翁，带 3D 骰子 | 只看，不能用代码 |
+| [gnuton/css-dice-roller](https://github.com/gnuton/css-dice-roller) | 无许可 | CSS 变换做的骰子 | 只参考「CSS 变换转到目标面」的思路 |
+| [massu-159/cloudflare-hono-api-sample](https://github.com/massu-159/cloudflare-hono-api-sample) | 无许可 | Hono 加 D1 的接口示例 | 只看；这里路由少，不需要框架 |
+
+限时小游戏合集一类没有搜到合适的。决定自研，没有复制代码，也没有加依赖。

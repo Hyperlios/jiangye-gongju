@@ -1,0 +1,21 @@
+# 绛夜大厅的后端骨架。部署步骤见仓库 README。
+name = "jiangye-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# 允许跨域访问的站点，多个用英文逗号隔开。只写协议加域名，不带路径。
+ALLOWED_ORIGIN = "https://hyperlios.github.io"
+# 兑换接口的总开关。只有字符串 "true" 才算打开。
+ENABLE_REDEEM = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jiangye"
+# 换成 `npx wrangler d1 create jiangye` 打印出来的 ID。
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+# 以后放高清相册图用。眼下只绑定，没有接口读它。
+binding = "MEDIA"
+bucket_name = "jiangye-media"
