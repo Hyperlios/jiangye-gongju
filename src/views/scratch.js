@@ -43,10 +43,26 @@ export function mountScratch(body, ctx) {
   const preview = box("scratch-preview");
   function select(item) {
     for (const el of picker.children) el.setAttribute("aria-pressed", el.dataset.id === item.id);
-    put(preview, box("scratch-picture" + (owned(item) ? "" : " veiled"), picture(item)),
+    const photo = picture(item);
+    const start = gold(`${intro.startButton} · 每 2% ${yen(scratchPrice(item.price))}`, async () => {
+      start.disabled = true;
+      start.textContent = "正在铺开相纸…";
+      try {
+        await photo.decode();
+      } catch {
+        if (!ctx.alive() || !preview.contains(photo)) return;
+        start.textContent = "图片未载入 · 点此重试";
+        photo.src = item.src;
+        start.disabled = false;
+        return;
+      }
+      // 期间可能离席或切换照片。原图能显示之后才允许刮擦和记账。
+      if (ctx.alive() && preview.contains(photo)) begin(item, photo);
+    });
+    put(preview, box("scratch-picture" + (owned(item) ? "" : " veiled"), photo),
       box("night-panel", tag(owned(item) ? "已点亮 · 可重刮" : "待解锁"), heading(item.title), line, note(intro.rule),
         note(fill(intro.buyoutHint, { buyout: yen(item.price) })),
-        gold(`${intro.startButton} · 每 2% ${yen(scratchPrice(item.price))}`, () => begin(item))));
+        start));
   }
   for (const item of order) picker.append(h("button", { type: "button", "data-id": item.id, onclick: () => {
     ctx.say(line, any(owned(item) ? intro.allUnlockedLines : intro.selectLines));
@@ -55,12 +71,12 @@ export function mountScratch(body, ctx) {
   select(order[0]);
   show(tag(intro.headline), preview, picker);
 
-  function begin(item) {
+  function begin(item, photo) {
     const canvas = h("canvas", { width: W, height: H, "aria-label": "滑动刮开" });
     const c = canvas.getContext("2d", { willReadFrequently: true });
     coat(c);
     const price = scratchPrice(item.price);
-    const board = box("scratch-board", picture(item), canvas);
+    const board = box("scratch-board", photo, canvas);
     const status = tag(""), prompt = box("scratch-trap");
     const meter = h("progress", { max: 100, value: 0 });
     const mines = Array.from({ length: item.price >= 688 ? 3 : 2 }, (_, i) => ({
@@ -100,7 +116,7 @@ export function mountScratch(body, ctx) {
         const diff = spent - item.price;
         const text = fill(diff > 0 ? any(stages.p100) : stages.p100[4],
           { spent: yen(spent), buyout: yen(item.price), diff: yen(diff) });
-        show(box("scratch-play", box("scratch-picture", picture(item)), box("night-panel",
+        show(box("scratch-play", box("scratch-picture", photo), box("night-panel",
           seal(owned(item) ? "重刮完成" : "相册点亮"), heading(item.title), tag("100% · " + yen(spent)),
           note(`买断 ${yen(item.price)} · ${diff >= 0 ? "多花" : "省下"} ${yen(Math.abs(diff))}`), quote(text),
           gold("去看相册", () => ctx.go("gallery")), retry())));
