@@ -163,3 +163,19 @@ test("diagnosis thresholds, extreme spending and latest archived case", () => {
   p.archive({ san: 0, spent: 512, date: "2027-01-02" });
   assert.deepEqual(createProgress(storage).state, p.state);
 });
+
+test("timed rooms can dispose a bait without a video and immediately leave", async t => {
+  const { night } = await import("../src/views/night.js");
+  const stub = { append() {}, replaceChildren() {} };
+  globalThis.document = { createElement: () => stub };
+  globalThis.cancelAnimationFrame = () => {};
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.cancelAnimationFrame;
+  });
+  const room = night(stub, {}, "rehab");
+  room.preview(false);
+  room.preview(null);
+  room.preview(false);
+  room.close();
+});

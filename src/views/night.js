@@ -19,7 +19,7 @@ export function night(body, ctx, id) {
   let dispose, timer, stopPreview;
   function preview(frame) {
     stopPreview?.();
-    stopPreview = frame && mountLoop(frame, { src: CLIPS.tease, poster: frame.firstChild.src });
+    stopPreview = frame ? mountLoop(frame, { src: CLIPS.tease, poster: frame.firstChild.src }) : null;
   }
   function show(...nodes) {
     preview(null);
