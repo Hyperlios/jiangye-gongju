@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { phase2 } from "../src/phase2-copy.js";
 import * as hub from "../src/hublines.js";
 import * as gallery from "../src/gallery.js";
 import * as reimburse from "../src/reimburse.js";
@@ -14,7 +15,7 @@ const page = read("index.html");
 const gate = page.match(/<section id="gate"[\s\S]*?<\/section>/)[0];
 
 const FILES = [
-  "src/hub.js", "src/hublines.js", "src/economy.js", "src/reimburse.js", "src/gallery.js", "src/api.js", "src/live.js",
+  "src/phase2-copy.js", "src/hub.js", "src/hublines.js", "src/economy.js", "src/reimburse.js", "src/gallery.js", "src/api.js", "src/live.js",
   ...["views", "games"].flatMap((dir) => readdirSync(new URL(`../src/${dir}/`, import.meta.url)).map((file) => `src/${dir}/${file}`)),
 ];
 /** 只扫会显示出来的字，注释不算。 */
@@ -49,7 +50,7 @@ function phrases(value, out = []) {
 }
 
 test("new lines stay short, plain and cold", () => {
-  const all = [hub, gallery, reimburse, economy, rush, mind, mono].flatMap((module) => phrases({ ...module }));
+  const all = [phase2, hub, gallery, reimburse, economy, rush, mind, mono].flatMap((module) => phrases({ ...module }));
   assert.ok(all.length > 200, String(all.length));
   assert.deepEqual(all.filter((line) => [...line].length > 50), []);
   assert.deepEqual(all.filter((line) => /[♡～~]|[^。]哦|(?<!干)嘛|呀|啦/.test(line)), []);
@@ -58,14 +59,15 @@ test("new lines stay short, plain and cold", () => {
 test("she does not repeat herself across modules", () => {
   const spoken = [hub.HUB_LINES, rush.RUSH_LINES, rush.VERDICTS, mind.QUESTIONS, mind.MIND_LINES, mind.MIND_VERDICTS,
     mono.MONO_LINES, mono.MONO_VERDICTS, reimburse.ORDERS, reimburse.REWARDS, gallery.GALLERY].flatMap((group) => phrases(group));
+  spoken.push(...phrases(phase2));
   const long = spoken.filter((line) => [...line].length >= 8);
   assert.deepEqual(long.filter((line, i) => long.indexOf(line) !== i), []);
 });
 
-test("the hall lists five games, two daily cards and three ways to earn", () => {
+test("the hall lists nine games, four daily cards and three ways to earn", () => {
   const ids = (tab) => hub.CARDS.filter((card) => card.tab === tab).map(({ id }) => id);
-  assert.deepEqual(ids("game"), ["gomoku", "othello", "rush", "mindgame", "monopoly"]);
-  assert.deepEqual(ids("daily"), ["reimburse", "gallery"]);
+  assert.deepEqual(ids("game"), ["gomoku", "othello", "rush", "mindgame", "monopoly", "popups", "casino", "rehab", "abyss"]);
+  assert.deepEqual(ids("daily"), ["reimburse", "gallery", "scratch", "fortune"]);
   assert.deepEqual(ids("earn"), ["checkin", "work", "debt"]);
   for (const { id, pain } of hub.CARDS) assert.ok(pain >= 1 && pain <= 5, id);
   for (const id of ids("game")) assert.ok(hub.SOURCES[id], id);

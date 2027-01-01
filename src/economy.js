@@ -229,6 +229,14 @@ export function createEconomy({ storage, now = () => new Date(), seedTotal = 0 }
     return charge({ amount: item.price, reason: `相册买断 · ${item.title}`, source: "gallery" });
   }
 
+  function unlockScratch(id) {
+    if (!galleryItem(id) || state.unlockedGallery.includes(id)) return false;
+    state.unlockedGallery.push(id);
+    save();
+    emit({ type: "scratch", id });
+    return true;
+  }
+
   function setSnap(id) {
     if (!state.unlockedGallery.includes(id)) return false;
     state.snapImage = id;
@@ -273,6 +281,7 @@ export function createEconomy({ storage, now = () => new Date(), seedTotal = 0 }
     repay,
     reimburse,
     buyGallery,
+    unlockScratch,
     setSnap,
     finishRound,
   };

@@ -355,14 +355,21 @@ const BLACKLIST = [
   "脱了一只手套", "她不笑了", "贡奴", "献一局", "没有真实收付",
 ];
 
-test("the full blacklist is absent everywhere except the age gate", () => {
+test("the full blacklist excludes only the age gate and three approved photo-cleaning strings", () => {
   assert.ok(gate.includes("虚拟点数"));
   const banned = new RegExp(BLACKLIST.join("|"), "g");
   const sources = readdirSync(new URL("../src/", import.meta.url), { recursive: true })
     .filter((file) => file.endsWith(".js"))
     .map((file) => `src/${file}`);
   const texts = [["index.html", page.replace(gate, "")], ...[...sources, "styles.css"].map((file) => [file, read(file)])];
-  for (const [file, text] of texts) assert.deepEqual(text.match(banned) ?? [], [], file);
+  for (const [file, text] of texts) {
+    // 定稿相纸暗雷的三个字段，原有棋局及其他文案仍禁用此词。
+    const checked = file === "src/phase2-copy.js" ? text
+      .replace('"title": "涂层弄脏 · 清洁费"', "")
+      .replace('"text": "手汗把相纸蹭脏了。交 ¥48 清洁费。"', "")
+      .replace('"reason": "刮刮乐暗雷 · 相纸清洁费"', "") : text;
+    assert.deepEqual(checked.match(banned) ?? [], [], file);
+  }
 });
 
 test("no real payment wording, links or endpoints", () => {

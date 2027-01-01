@@ -1,3 +1,5 @@
+import { phase2 } from "./phase2-copy.js";
+
 /** 大厅和各个新模块里她说的话、按钮上的字。棋局里的台词还在 dialogue.js。 */
 
 export const TABS = [
@@ -16,6 +18,7 @@ export const CARDS = [
   { id: "rush", tab: "game", name: "60 秒倒数 RUSH", sub: "让你别点，你得忍得住。", pain: 5, icon: "clock" },
   { id: "mindgame", tab: "game", name: "猜心 · 双输二选一", sub: "五道题，选哪边都要付钱。", pain: 3, icon: "cards" },
   { id: "monopoly", tab: "game", name: "堕落迷你大富翁", sub: "十六格，没一格给你发钱。", pain: 3, icon: "dice" },
+  ...phase2.hubCards,
   { id: "checkin", tab: "earn", name: "每日签到", sub: "一天一份低保，够买杯咖啡。", pain: 1, icon: "calendar" },
   { id: "work", tab: "earn", name: "卑微打工", sub: "打字或者搬砖，挣完拿来交。", pain: 2, icon: "brick" },
   { id: "debt", tab: "earn", name: "欠债契约", sub: "借得快，还的时候多两成。", pain: 5, icon: "seal" },
@@ -48,12 +51,14 @@ export const RULES = [
   ["报销", "八张单子每天换一次顺序。¥150 以上的，要你勾选或者亲手打字才付得出去。"],
   ["相册", "累计交够就自己亮，等不及可以直接花钱买断。"],
   ["两种棋", "每局有自己的额度。你确认的每一笔，也从钱包里走，钱包空了按单局额度玩。"],
-  ["三个小游戏", "开局前余额要是正的。玩到一半扣穿了会变成透支，不会把你卡在半路。"],
+  ["倒数、猜心、大富翁", "开局前余额要是正的。玩到一半扣穿了会变成透支，不会把你卡在半路。"],
+  ["新房间", "弹窗、刮图、赌场、戒贡、求签和问诊都可透支。离席不再扣款，已记账的保留。"],
   ["想走", "右上角的紧急离席随时能点，走人不收钱。"],
 ];
 
 /** 流水里每一笔前面标的出处。签到、打工、借还的名目本身就说清楚了，不再标。 */
 export const SOURCES = {
+  ...Object.fromEntries(phase2.hubCards.map(({ id, sourceLabel }) => [id, sourceLabel])),
   reimburse: "报销大厅",
   gallery: "",
   gomoku: "五子棋",

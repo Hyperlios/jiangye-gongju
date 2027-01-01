@@ -276,7 +276,7 @@ const tilt = createTilt(() => onStage);
 const typewriter = createTypewriter($("line"), $("line-live"), (on) => stages.play.voice(on));
 const titleWriter = createTypewriter($("title-line"), $("title-live"), (on) => stages.title.voice(on));
 
-/** 大厅和它的六个房间。棋局还在原来的页面里。 */
+/** 大厅和各个房间。棋局还在原来的页面里。 */
 const hub = createHub({
   economy,
   api,

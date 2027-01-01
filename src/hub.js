@@ -1,3 +1,10 @@
+import { phase2 } from "./phase2-copy.js";
+import { createProgress } from "./games/phase2.js";
+import { mountPopups, mountRehab } from "./views/timed.js";
+import { mountScratch } from "./views/scratch.js";
+import { mountCasino } from "./views/casino.js";
+import { mountFortune } from "./views/fortune.js";
+import { mountAbyss } from "./views/abyss.js";
 import { formatYuan, rankFor } from "./bill.js";
 import { galleryItem } from "./gallery.js";
 import { CARDS, HUB_LINES, TABS } from "./hublines.js";
@@ -14,7 +21,10 @@ import { mountRush } from "./views/rush.js";
 
 const $ = (id) => document.getElementById(id);
 
+const mounts = { popups: mountPopups, scratch: mountScratch, casino: mountCasino, rehab: mountRehab,
+  fortune: mountFortune, abyss: mountAbyss };
 const ROOMS = {
+  ...Object.fromEntries(phase2.hubCards.map(({ id, name }) => [id, { title: name, mount: mounts[id] }])),
   reimburse: { title: "日常报销", mount: mountReimburse },
   gallery: { title: "私密相册", mount: mountGallery },
   rush: { title: "60 秒倒数", mount: mountRush },
@@ -47,6 +57,7 @@ const purseText = (balance) => (balance < 0 ? `透支 ${formatYuan(-balance)}` :
  * 棋局还归 game.js 管，这里只负责把人送过去（chess）和接回来（open）。
  */
 export function createHub({ economy, api, sfx, returning, show, chess, voice = () => {} }) {
+  const progress = createProgress(localStorage);
   const hub = $("hub");
   const room = $("room");
   const body = $("room-body");
@@ -97,6 +108,8 @@ export function createHub({ economy, api, sfx, returning, show, chess, voice = (
   /** 先停掉房间里的东西，再收弹层。顺序反了，房间会以为玩家点了“关上”。 */
   function clear() {
     visit += 1;
+    clearTimeout(toastTimer);
+    $("hub-toast").hidden = true;
     unmount?.();
     unmount = null;
     body.replaceChildren();
@@ -130,6 +143,7 @@ export function createHub({ economy, api, sfx, returning, show, chess, voice = (
     show(room);
     paint();
     unmount = ROOMS[id].mount(body, {
+      progress,
       economy,
       dialogs,
       sfx,
@@ -193,6 +207,15 @@ export function createHub({ economy, api, sfx, returning, show, chess, voice = (
     $("snap-frame").classList.toggle("has-live", Boolean(snap.video));
     if (!hub.hidden) snapClip(snap);
     $("snap-name").textContent = snap.title;
+    const profile = progress.state;
+    const badges = {
+      scratch: `相册 ${state.unlockedGallery.length}/11`,
+      fortune: `签文 ${profile.collected.length}/16`,
+      rehab: `最佳 ${profile.best.toFixed(1)} 秒`,
+      abyss: profile.report ? "病历已归档" : "十门问诊",
+      popups: "30 秒挑战", casino: "双玩法",
+    };
+    for (const badge of grid.querySelectorAll("[data-badge]")) badge.textContent = badges[badge.dataset.badge];
     grid.querySelector('[data-go="checkin"]')?.classList.toggle("fresh", economy.canCheckin());
   }
 
@@ -200,7 +223,7 @@ export function createHub({ economy, api, sfx, returning, show, chess, voice = (
     return h("button", { class: `card${wide ? " wide" : ""}`, type: "button", "data-go": id },
       art ? h("img", { src: art, alt: "", loading: "lazy", style: at ? `object-position:${at}` : null }) : null,
       h("span", { class: "card-icon", "aria-hidden": "true" }, icon(glyph)),
-      h("span", { class: "card-text" }, h("strong", {}, name), h("small", {}, sub)),
+      h("span", { class: "card-text" }, h("strong", {}, name), h("small", {}, sub), mounts[id] && h("span", { "data-badge": id })),
       h("span", { class: "pain", role: "img", "aria-label": `榨金指数 ${pain}，满格 5` },
         h("em", {}, "榨金指数"), [1, 2, 3, 4, 5].map((n) => h("i", { class: n <= pain ? "on" : "" }))));
   }

@@ -28,6 +28,12 @@ export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const row = (name, value) => h("li", {}, h("span", {}, name), typeof value === "number" ? yuan(value) : h("b", {}, value));
 
 const PATHS = {
+  window: "M2 3h17v13H2zM2 7h17M12 9l5 5m0-5-5 5M6 19h16V8",
+  scratch: "M2 5h20v14H2zM5 13l6-6M6 17L16 7m-5 10 8-8m-3 8 3-3",
+  slot: "M2 6h17v14H2zM5 6V3h11v3M2 10h17M8 10v7m5-7v7M2 17h17M19 14h3V7",
+  shield: "M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6",
+  slip: "M6 2h12v20l-6-3-6 3zM9 6h6M12 9v7",
+  clipboard: "M8 5H4v16h16V5h-4M8 3h8v4H8zM8 14h8m-4-4v8",
   receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
   photo: "M4 5h16v14H4zM4 15l5-4 4 3 3-2 4 3M15 9h.01",
   stones: "M4 8h16M4 16h16M8 4v16M16 4v16M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
